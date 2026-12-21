@@ -22,13 +22,14 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
-- Draw with finger/mouse: 3 brush sizes, 10 colors, rainbow brush
+- Draw with finger/mouse: a fine pencil and 3 brush sizes, 10 colors, rainbow brush
 - Eraser (erases strokes only, never the coloring page)
 - Stamps (emoji) - tap to place
 - 12 coloring pictures (House, Fish, Flower, Rocket, Car, Butterfly, Rainbow, Cat, Boat, Snowman, Ice cream, Turtle) - tap an area to fill it
-- Learn to draw: 24 step-by-step lessons grouped Easy / Medium / Harder (Sun, Apple, Moon, House, Tree, Mushroom, Robot, Sailboat; Fish, Flower, Ice cream, Car, Train, Rocket, Octopus; Butterfly, Bird, Turtle, Cat, Bunny, Dog, Penguin, Giraffe, Snowman). A reference picture shows each step (new part in orange, earlier steps gray); the child draws on a blank canvas, no dots to trace
+- Learn to draw with 30 animated lessons in four tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
+- Pencil Studio introduces shadow (Sphere), contour (Pear), depth (Peaks), texture (Eye), and symmetry (Fox). The home card suggests the first unfinished study. Each study ends with a question to help learners check their work.
 - Read-aloud: a speaker button reads each lesson step (flutter_tts; also auto-reads when Sounds and voice is on)
-- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/24" (shared_preferences)
+- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/30" (shared_preferences)
 - Daily drawing: on an empty canvas a card shows "Today's drawing" (one lesson per calendar day, same on every device, no internet). Finishing it shows ⭐ Done today and builds a "🔥 n days in a row" streak (shown from 2 days). Day entries are stored as `day:YYYY-MM-DD` in the same progress set as lesson stickers
 - Undo, redo, clear (with "Start over?" confirm)
 - Autosave: your drawing is still there next launch (shared_preferences)
@@ -42,7 +43,7 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 - `lib/drawing_store.dart` - storage interface + shared_preferences impl
 - `lib/pages.dart` - coloring pages as vector regions (100x100 space)
 - `lib/daily.dart` - pick today's lesson by date, day keys, streak
-- `lib/guides.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
+- `lib/guides.dart`, `lib/pencil_course.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
 - `lib/board_painter.dart` - CustomPainter (paper, fills, strokes layer, outlines)
 - `lib/draw_screen.dart` - UI
 - `lib/parental_gate.dart`, `lib/sound_service.dart`, `lib/speech_service.dart`, `lib/save_png_*.dart`
@@ -53,7 +54,7 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 Add a `_myGuide()` in `lib/guides.dart` returning `DrawingGuide(name, emoji, steps)`. Each `GuideStep` has a short
 instruction and the shapes added in that step (100x100 space; use `_dot` for filled eyes/buttons). Append it to
-`drawingGuides` wrapped as `_lv(level, _myGuide())` (1 easy, 2 medium, 3 harder). Keep steps simple: circle, square, triangle, line.
+`drawingGuides` wrapped as `_lv(level, _myGuide())` (1 easy, 2 medium, 3 harder). Include its name in exactly one lesson track. Keep steps simple: circle, square, triangle, line.
 
 ## Add a coloring page
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'shapes.dart';
+part 'pencil_course.dart';
 
 /// How a lesson shape is drawn in the reference picture.
 enum GuideKind {
@@ -3112,6 +3113,7 @@ final List<DrawingGuide> drawingGuides = [
   _lv(3, _penguin()),
   _lv(3, _giraffe()),
   _lv(3, _snowman()),
+  ...pencilCourse,
 ];
 
 /// A themed chain of lessons. The first lesson is open; finishing one opens
@@ -3129,6 +3131,7 @@ class LessonTrack {
 
 /// Every lesson is in exactly one track, easiest first.
 final List<LessonTrack> lessonTracks = [
+  LessonTrack("Pencil studio", "✏️", pencilCourse.map((g) => g.name).toList()),
   LessonTrack(
       'Nature', '🌳', ['Sun', 'Moon', 'Tree', 'Mushroom', 'Flower', 'Snowman']),
   LessonTrack('Things', '🏠', [
