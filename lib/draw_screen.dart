@@ -42,6 +42,8 @@ class _DrawScreenState extends State<DrawScreen> {
   int? _pointer;
   DrawingGuide? _guide;
   int _step = 0;
+  int _replay = 0;
+  bool _trace = false;
 
   /// True while the child draws on real paper: the lesson fills the screen
   /// and there is no canvas.
@@ -53,10 +55,26 @@ class _DrawScreenState extends State<DrawScreen> {
   /// The daily card shows on a fresh, empty canvas.
   bool get _showDaily => _guide == null && !c.canUndo && c.page == null;
 
-  void _startGuide(DrawingGuide g, {bool paper = false}) {
-    c.setPage(null); // fresh blank canvas
+  bool _hasLessonCanvas = false;
+
+  Future<bool> _prepareCanvas() async {
+    if ((c.canUndo || c.canRedo || c.page != null) && !await _confirmClear()) {
+      return false;
+    }
+    if (!mounted) return false;
+    c.setPage(null);
+    c.setColor(kPalette.last);
+    c.setBrushSize(2);
+    return true;
+  }
+
+  Future<void> _startGuide(DrawingGuide g, {bool paper = false}) async {
+    if (!paper && !await _prepareCanvas()) return;
+    if (!mounted) return;
+    _hasLessonCanvas = !paper;
     setState(() {
       _guide = g;
+      _trace = false;
       _step = 0;
       _paper = paper;
     });
@@ -68,11 +86,23 @@ class _DrawScreenState extends State<DrawScreen> {
     final paper = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('${g.emoji} ${g.name}',
+        scrollable: true,
+        title: Text(g.name,
             textAlign: TextAlign.center, style: const TextStyle(fontSize: 28)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            _finishedArt(g, 148),
+            Text(
+                studioSkills[g.name] ??
+                    [
+                      'First shapes',
+                      'Building forms',
+                      'Fine details'
+                    ][g.level - 1],
+                style: Theme.of(context).textTheme.titleMedium),
+            Text('Level ${g.level}   ·   ${g.steps.length} steps'),
+            const SizedBox(height: 14),
             SizedBox(
               width: double.infinity,
               child: FilledButton(
@@ -97,7 +127,7 @@ class _DrawScreenState extends State<DrawScreen> {
       ),
     );
     if (paper == null || !mounted) return;
-    _startGuide(g, paper: paper);
+    await _startGuide(g, paper: paper);
   }
 
   @override
@@ -156,8 +186,10 @@ class _DrawScreenState extends State<DrawScreen> {
                   _topBar(),
                   if (_guide != null && !wide)
                     _guidePanel(screen)
-                  else if (_guide == null && _showDaily)
+                  else if (_guide == null && _showDaily) ...[
+                    if (screen.height >= 600) _studioCard(),
                     _dailyBanner(),
+                  ],
                   Expanded(
                     child: sideLesson
                         ? Row(
@@ -217,7 +249,11 @@ class _DrawScreenState extends State<DrawScreen> {
             child: _ActionButton(
               icon: Icons.delete_outline,
               label: 'Clear',
-              onTap: c.canUndo ? _confirmClear : null,
+              onTap: c.canUndo
+                  ? () async {
+                      if (await _confirmClear() && mounted) c.clear();
+                    }
+                  : null,
             ),
           ),
           const SizedBox(width: 8),
@@ -299,7 +335,7 @@ class _DrawScreenState extends State<DrawScreen> {
     );
   }
 
-  Future<void> _confirmClear() async {
+  Future<bool> _confirmClear() async {
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -319,7 +355,7 @@ class _DrawScreenState extends State<DrawScreen> {
         ],
       ),
     );
-    if (yes == true) c.clear();
+    return yes == true;
   }
 
   /// A locked lesson was tapped: say which lesson opens it.
@@ -351,7 +387,7 @@ class _DrawScreenState extends State<DrawScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${track.emoji} ${track.name}',
+                    '${track.emoji} ${track.name}   ${track.guides.where((g) => _done.contains(g.name)).length}/${track.guides.length}',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -360,6 +396,13 @@ class _DrawScreenState extends State<DrawScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
+                LinearProgressIndicator(
+                  value:
+                      track.guides.where((g) => _done.contains(g.name)).length /
+                          track.guides.length,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                const SizedBox(height: 10),
                 // One chain of lessons: finish a lesson to open the next.
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -433,6 +476,67 @@ class _DrawScreenState extends State<DrawScreen> {
 
   // ---- daily drawing --------------------------------------------------------
 
+  Widget _finishedArt(DrawingGuide g, double side) => SizedBox.square(
+        dimension: side,
+        child: CustomPaint(painter: GuidePreviewPainter(g, g.steps.length - 1)),
+      );
+
+  Widget _studioCard() {
+    final count = pencilCourse.where((g) => _done.contains(g.name)).length;
+    final lesson = pencilCourse.firstWhere((g) => !_done.contains(g.name),
+        orElse: () => pencilCourse.last);
+    return Card(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      color: const Color(0xff173e42),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _chooseMode(lesson),
+        child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              Container(
+                  decoration: BoxDecoration(
+                      color: const Color(0xfffffaf0),
+                      borderRadius: BorderRadius.circular(12)),
+                  child: _finishedArt(lesson, 72)),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text('PENCIL STUDIO   $count/${pencilCourse.length}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: Color(0xffa7e5d5),
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1,
+                            fontSize: 12)),
+                    Text(
+                        count == pencilCourse.length
+                            ? 'Practice again'
+                            : 'Draw ${lesson.name}',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold)),
+                    Text(studioSkills[lesson.name]!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white)),
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(
+                        value: count / pencilCourse.length,
+                        color: const Color(0xffffca6c),
+                        backgroundColor: Colors.white24),
+                  ])),
+              const Icon(Icons.chevron_right, color: Colors.white, size: 32),
+            ])),
+      ),
+    );
+  }
+
   Widget _dailyBanner() {
     final today = _today;
     final g = dailyGuide(today);
@@ -449,7 +553,7 @@ class _DrawScreenState extends State<DrawScreen> {
         ),
         child: Row(
           children: [
-            Text(g.emoji, style: const TextStyle(fontSize: 44)),
+            _finishedArt(g, 54),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -506,7 +610,17 @@ class _DrawScreenState extends State<DrawScreen> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.black12, width: 2),
           ),
-          child: CustomPaint(painter: GuidePreviewPainter(g, _step)),
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey((g.name, _step, _replay)),
+            duration: Duration(
+                milliseconds: MediaQuery.disableAnimationsOf(context)
+                    ? 0
+                    : 1700 +
+                        math.min(2300, g.steps[_step].shapes.length * 150)),
+            tween: Tween(begin: 0, end: 1),
+            builder: (_, t, child) => CustomPaint(
+                painter: GuidePreviewPainter(g, _step, progress: t)),
+          ),
         ),
       );
 
@@ -539,7 +653,11 @@ class _DrawScreenState extends State<DrawScreen> {
           constraints: tight,
           padding: EdgeInsets.zero,
           icon: Icon(_paper ? Icons.brush : Icons.description_outlined),
-          onPressed: () {
+          onPressed: () async {
+            if (!_hasLessonCanvas) {
+              if (!await _prepareCanvas() || !mounted) return;
+              _hasLessonCanvas = true;
+            }
             setState(() => _paper = !_paper);
             if (_paper) _speakStep();
           },
@@ -563,29 +681,46 @@ class _DrawScreenState extends State<DrawScreen> {
   /// Back and Next (or Done) buttons.
   Widget _guideButtons(DrawingGuide g) {
     final isLast = _step == g.steps.length - 1;
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (_step > 0) ...[
+        LinearProgressIndicator(value: (_step + 1) / g.steps.length),
+        Row(children: [
+          IconButton(
+              tooltip: 'Replay strokes',
+              onPressed: () => setState(() => _replay++),
+              icon: const Icon(Icons.replay)),
+          if (!_paper)
+            IconButton(
+                tooltip: _trace ? 'Hide tracing guide' : 'Show tracing guide',
+                isSelected: _trace,
+                onPressed: () => setState(() => _trace = !_trace),
+                icon: const Icon(Icons.layers_outlined),
+                selectedIcon: const Icon(Icons.layers)),
+          if (_step > 0) ...[
+            Expanded(
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero, minimumSize: const Size(0, 48)),
+                onPressed: () {
+                  setState(() => _step--);
+                  _speakStep();
+                },
+                child: const Text('⬅️ Back', style: TextStyle(fontSize: 18)),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-              onPressed: () {
-                setState(() => _step--);
-                _speakStep();
-              },
-              child: const Text('⬅️ Back', style: TextStyle(fontSize: 18)),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero, minimumSize: const Size(0, 48)),
+              onPressed: _nextStep,
+              child: Text(isLast ? 'Done 🎉' : 'Next ➡️',
+                  style: const TextStyle(fontSize: 18)),
             ),
           ),
-          const SizedBox(width: 8),
-        ],
-        Expanded(
-          child: FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-            onPressed: _nextStep,
-            child: Text(isLast ? 'Done 🎉' : 'Next ➡️',
-                style: const TextStyle(fontSize: 18)),
-          ),
-        ),
+        ]),
       ],
     );
   }
@@ -777,9 +912,10 @@ class _DrawScreenState extends State<DrawScreen> {
       // Progress is best effort.
     }
     if (!mounted) return;
-    await showDialog<void>(
+    final advance = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -789,7 +925,7 @@ class _DrawScreenState extends State<DrawScreen> {
               curve: Curves.elasticOut,
               builder: (context, t, child) =>
                   Transform.scale(scale: t, child: child),
-              child: Text(g.emoji, style: const TextStyle(fontSize: 96)),
+              child: _finishedArt(g, 116),
             ),
             const SizedBox(height: 8),
             Text(
@@ -802,6 +938,14 @@ class _DrawScreenState extends State<DrawScreen> {
               isNew ? 'New sticker ⭐' : 'Great job! ⭐',
               style: const TextStyle(fontSize: 20),
             ),
+            if (studioChecks[g.name] case final check?)
+              Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(check, textAlign: TextAlign.center)),
+            if (pencilCourse.contains(g) &&
+                pencilCourse.every((study) => _done.contains(study.name)))
+              const Text('Pencil studio complete!',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
             if (opensNext)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -821,6 +965,10 @@ class _DrawScreenState extends State<DrawScreen> {
         ),
         actionsAlignment: MainAxisAlignment.center,
         actions: [
+          if (next != null)
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text('Next · ${next.name}')),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(140, 56)),
             onPressed: () => Navigator.pop(ctx),
@@ -829,6 +977,7 @@ class _DrawScreenState extends State<DrawScreen> {
         ],
       ),
     );
+    if (mounted && advance == true && next != null) await _chooseMode(next);
   }
 
   // ---- canvas -------------------------------------------------------------
@@ -874,13 +1023,21 @@ class _DrawScreenState extends State<DrawScreen> {
                   _pointer = null;
                   c.pointerUp();
                 },
-                child: RepaintBoundary(
-                  key: _boardKey,
-                  child: CustomPaint(
-                    size: size,
-                    painter: BoardPainter(c),
+                child: Stack(fit: StackFit.expand, children: [
+                  RepaintBoundary(
+                    key: _boardKey,
+                    child: CustomPaint(
+                      size: size,
+                      painter: BoardPainter(c),
+                    ),
                   ),
-                ),
+                  if (_guide != null && _trace)
+                    IgnorePointer(
+                        child: Opacity(
+                            opacity: 0.27,
+                            child: CustomPaint(
+                                painter: GuidePreviewPainter(_guide!, _step)))),
+                ]),
               );
             },
           ),
@@ -932,7 +1089,7 @@ class _DrawScreenState extends State<DrawScreen> {
                     onTap: () => c.setTool(Tool.fill),
                   ),
                 const SizedBox(width: 12),
-                for (final s in kBrushSizes)
+                for (final s in [2.0, ...kBrushSizes])
                   _SizeDot(
                     size: s,
                     selected: c.brushSize == s,
@@ -1275,14 +1432,19 @@ class _LessonNode extends StatelessWidget {
                       ),
                     ),
                     child: Opacity(
-                      opacity: locked ? 0.15 : 1,
+                      opacity: locked ? 0.62 : 1,
                       child: CustomPaint(
                         painter:
                             GuidePreviewPainter(guide, guide.steps.length - 1),
                       ),
                     ),
                   ),
-                  if (locked) const Text('🔒', style: TextStyle(fontSize: 32)),
+                  if (locked)
+                    const Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: CircleAvatar(
+                            radius: 14, child: Icon(Icons.lock, size: 16))),
                   if (done)
                     const Positioned(
                       right: 0,

@@ -37,6 +37,57 @@ class MemoryProgress implements ProgressStore {
 
 void main() {
   const size = Size(100, 100);
+  testWidgets('paper lessons leave existing artwork intact', (tester) async {
+    await tester.pumpWidget(const KidsDrawApp());
+    await tester.tap(find.byKey(const ValueKey('canvas')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pictures'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sphere'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('On paper'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Draw in the app'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('No'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Draw in the app'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close lesson'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('PENCIL STUDIO'), findsNothing);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('PENCIL STUDIO'), findsOneWidget);
+  });
+
+  testWidgets('studio restores progress, replays and advances', (tester) async {
+    final progress = MemoryProgress()..done.add('Sphere');
+    await tester.pumpWidget(KidsDrawApp(progressStore: progress));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Curved outlines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('In the app'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show tracing guide'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide tracing guide'), findsOneWidget);
+    await tester.tap(find.byTooltip('Replay strokes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('step 1 of'), findsOneWidget);
+    for (int i = 1; i < pencilCourse[1].steps.length; i++) {
+      await tester.tap(find.textContaining('Next'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.textContaining('Done'));
+    await tester.pumpAndSettle();
+    expect(progress.done, contains('Pear'));
+    await tester.tap(find.text('Next · Peaks'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.text('Near and far')),
+        findsOneWidget);
+  });
 
   testWidgets('app starts with action buttons', (tester) async {
     await tester.pumpWidget(const KidsDrawApp());
