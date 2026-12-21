@@ -22,6 +22,8 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
+The app opens on a five-study graphite course for drawing on paper. Each study has four illustrated stages with narration and zoom. Complete a study to unlock the next one. Sketchbook opens the digital canvas and the full lesson library. The two modes share completion progress.
+
 - Draw with finger/mouse: a fine pencil and 3 brush sizes, 10 colors, rainbow brush
 - Eraser (erases strokes only, never the coloring page)
 - Stamps (emoji) - tap to place

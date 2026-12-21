@@ -221,6 +221,10 @@ class _DrawScreenState extends State<DrawScreen> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
       child: Row(
         children: [
+          IconButton(
+              tooltip: "Learning path",
+              icon: const Icon(Icons.home_outlined),
+              onPressed: () => Navigator.pop(context)),
           Expanded(
             child: _ActionButton(
               icon: Icons.photo_library,

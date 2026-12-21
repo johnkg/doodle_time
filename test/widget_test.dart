@@ -35,10 +35,43 @@ class MemoryProgress implements ProgressStore {
   Future<void> saveDone(Set<String> d) async => done = {...d};
 }
 
+Future<void> openSketchbook(WidgetTester tester, Widget app) async {
+  await tester.pumpWidget(app);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Sketchbook'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  for (final size in const [Size(390, 844), Size(1200, 800)]) {
+    testWidgets('graphite course advances and restores progress on $size',
+        (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final store = MemoryProgress();
+      await tester.pumpWidget(KidsDrawApp(progressStore: store));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start · Sphere'));
+      await tester.pumpAndSettle();
+      for (int i = 1; i <= 4; i++) {
+        expect(find.text('STEP $i OF 4'), findsOneWidget);
+        final button = find.text(i == 4 ? 'Finish study' : 'Next step');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+      expect(store.done, contains('Sphere'));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(KidsDrawApp(progressStore: store));
+      await tester.pumpAndSettle();
+      expect(find.text('Continue · Pear'), findsOneWidget);
+    });
+  }
+
   const size = Size(100, 100);
   testWidgets('paper lessons leave existing artwork intact', (tester) async {
-    await tester.pumpWidget(const KidsDrawApp());
+    await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.byKey(const ValueKey('canvas')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Pictures'));
@@ -62,7 +95,7 @@ void main() {
 
   testWidgets('studio restores progress, replays and advances', (tester) async {
     final progress = MemoryProgress()..done.add('Sphere');
-    await tester.pumpWidget(KidsDrawApp(progressStore: progress));
+    await openSketchbook(tester, KidsDrawApp(progressStore: progress));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Curved outlines'));
     await tester.pumpAndSettle();
@@ -90,14 +123,14 @@ void main() {
   });
 
   testWidgets('app starts with action buttons', (tester) async {
-    await tester.pumpWidget(const KidsDrawApp());
+    await openSketchbook(tester, const KidsDrawApp());
     expect(find.text('Undo'), findsOneWidget);
     expect(find.text('Pictures'), findsOneWidget);
     expect(find.text('Grown-ups'), findsOneWidget);
   });
 
   testWidgets('grown-ups button opens the math gate', (tester) async {
-    await tester.pumpWidget(const KidsDrawApp());
+    await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.text('Grown-ups'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Grown-ups only'), findsOneWidget);
@@ -300,7 +333,7 @@ void main() {
     });
 
     testWidgets('lesson walks through steps', (tester) async {
-      await tester.pumpWidget(const KidsDrawApp());
+      await openSketchbook(tester, const KidsDrawApp());
       await tester.tap(find.text('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
@@ -361,7 +394,7 @@ void main() {
     testWidgets('banner shows today lesson and starts it', (tester) async {
       final now = DateTime(2026, 10, 23, 9);
       final g = dailyGuide(now);
-      await tester.pumpWidget(KidsDrawApp(now: () => now));
+      await openSketchbook(tester, KidsDrawApp(now: () => now));
       expect(find.textContaining(RegExp('Draw an? ${g.name}')), findsOneWidget);
       await tester.tap(find.textContaining('Start'));
       await tester.pumpAndSettle();
@@ -378,7 +411,8 @@ void main() {
       final now = DateTime(2026, 10, 23, 9);
       final g = dailyGuide(now);
       final progress = MemoryProgress();
-      await tester.pumpWidget(
+      await openSketchbook(
+        tester,
         KidsDrawApp(progressStore: progress, now: () => now),
       );
       await tester.tap(find.textContaining('Start'));
@@ -402,7 +436,7 @@ void main() {
   group('stickers and voice', () {
     testWidgets('finishing a lesson gives a sticker', (tester) async {
       final progress = MemoryProgress();
-      await tester.pumpWidget(KidsDrawApp(progressStore: progress));
+      await openSketchbook(tester, KidsDrawApp(progressStore: progress));
       await tester.tap(find.text('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
@@ -433,7 +467,7 @@ void main() {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(const KidsDrawApp());
+        await openSketchbook(tester, const KidsDrawApp());
         await tester.tap(find.text('Pictures'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Sun'));
@@ -498,7 +532,7 @@ void main() {
 
     testWidgets('a locked lesson says which one opens it', (tester) async {
       final t = lessonTracks.first;
-      await tester.pumpWidget(const KidsDrawApp());
+      await openSketchbook(tester, const KidsDrawApp());
       await tester.tap(find.text('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(t.guides[1].name));
@@ -511,7 +545,7 @@ void main() {
     testWidgets('finished lesson opens the next one', (tester) async {
       final t = lessonTracks.first;
       final progress = MemoryProgress()..done = {t.guides[0].name};
-      await tester.pumpWidget(KidsDrawApp(progressStore: progress));
+      await openSketchbook(tester, KidsDrawApp(progressStore: progress));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Pictures'));
       await tester.pumpAndSettle();
@@ -523,7 +557,7 @@ void main() {
 
     testWidgets('grown-ups can unlock all lessons', (tester) async {
       final progress = MemoryProgress();
-      await tester.pumpWidget(KidsDrawApp(progressStore: progress));
+      await openSketchbook(tester, KidsDrawApp(progressStore: progress));
       await tester.tap(find.text('Grown-ups'));
       await tester.pumpAndSettle();
       final question =
@@ -540,7 +574,7 @@ void main() {
 
   group('draw on paper', () {
     Future<void> startSun(WidgetTester tester, String mode) async {
-      await tester.pumpWidget(const KidsDrawApp());
+      await openSketchbook(tester, const KidsDrawApp());
       await tester.tap(find.text('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
@@ -576,7 +610,7 @@ void main() {
     testWidgets('finishing a lesson on paper gives the sticker',
         (tester) async {
       final progress = MemoryProgress();
-      await tester.pumpWidget(KidsDrawApp(progressStore: progress));
+      await openSketchbook(tester, KidsDrawApp(progressStore: progress));
       await tester.tap(find.text('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
