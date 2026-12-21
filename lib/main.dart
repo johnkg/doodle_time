@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'draw_screen.dart';
 import 'drawing_store.dart';
 import 'emoji_font.dart';
+import 'studio.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,14 +33,17 @@ class KidsDrawApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorSchemeSeed: Colors.deepPurple,
+        colorSchemeSeed: const Color(0xff007869),
         fontFamilyFallback: kEmojiFallback,
       ),
-      home: DrawScreen(
-        store: store,
-        progressStore: progressStore,
-        now: now,
-      ),
+      home: Studio(
+          store: progressStore,
+          now: now,
+          sketchbook: (_) => DrawScreen(
+                store: store,
+                progressStore: progressStore,
+                now: now,
+              )),
     );
   }
 }
