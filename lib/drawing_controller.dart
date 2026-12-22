@@ -22,7 +22,16 @@ const List<Color> kPalette = [
 ];
 
 const List<String> kStamps = [
-  '⭐', '❤️', '🌈', '🐶', '🐱', '🦋', '🌸', '🚀', '🍎', '☀️',
+  '⭐',
+  '❤️',
+  '🌈',
+  '🐶',
+  '🐱',
+  '🦋',
+  '🌸',
+  '🚀',
+  '🍎',
+  '☀️',
 ];
 
 const List<double> kBrushSizes = [8, 16, 30];
@@ -61,6 +70,7 @@ class DrawingController extends ChangeNotifier {
   String encode() => jsonEncode({
         'v': saveVersion,
         'page': page?.name,
+        if (page?.tile != null) 'art': 'graphite-1',
         'ops': [for (final op in ops) op.toJson()],
       });
 
@@ -81,7 +91,8 @@ class DrawingController extends ChangeNotifier {
     final map = jsonDecode(raw) as Map<String, dynamic>;
     final pageName = map['page'] as String?;
     ColoringPage? p;
-    for (final candidate in coloringPages) {
+    final library = map['art'] == 'graphite-1' ? coloringPages : legacyPages;
+    for (final candidate in library) {
       if (candidate.name == pageName) p = candidate;
     }
     final oldRegions = (map['v'] as int? ?? 1) < saveVersion;

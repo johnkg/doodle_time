@@ -13,6 +13,7 @@ import 'package:doodle_time/pages.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+final _sheets = <String, ui.Image>{};
 final String? _out = Platform.environment['RENDER_ART'];
 
 Future<void> _save(
@@ -43,7 +44,8 @@ void _page(Canvas canvas, ColoringPage p, Offset at, double side, bool filled) {
   canvas.save();
   canvas.translate(at.dx, at.dy);
   canvas.clipRect(Rect.fromLTWH(0, 0, side, side));
-  BoardPainter(c).paint(canvas, Size(side, side));
+  BoardPainter(c, sheet: _sheets[p.tile?.asset])
+      .paint(canvas, Size(side, side));
   canvas.restore();
   c.dispose();
 }
@@ -51,6 +53,10 @@ void _page(Canvas canvas, ColoringPage p, Offset at, double side, bool filled) {
 void main() {
   testWidgets('render art', (tester) async {
     await tester.runAsync(() async {
+      await loadColoringPages();
+      for (final p in coloringPages) {
+        _sheets[p.tile!.asset] = await p.tile!.load();
+      }
       const big = 700.0;
       for (final p in coloringPages) {
         await _save('page_${p.name}', (big * 2).toInt(), big.toInt(), (cv) {
@@ -61,7 +67,7 @@ void main() {
       const tile = 330.0;
       for (final filled in [false, true]) {
         await _save(filled ? 'pages_filled' : 'pages', 4 * tile.toInt(),
-            3 * tile.toInt(), (cv) {
+            ((coloringPages.length + 3) ~/ 4) * tile.toInt(), (cv) {
           for (int i = 0; i < coloringPages.length; i++) {
             _page(cv, coloringPages[i], Offset(i % 4 * tile, i ~/ 4 * tile),
                 tile - 6, filled);

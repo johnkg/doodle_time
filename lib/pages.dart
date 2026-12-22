@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'dart:convert';
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 
@@ -15,7 +18,8 @@ class Region {
 }
 
 class ColoringPage {
-  const ColoringPage(this.name, this.emoji, this.regions);
+  const ColoringPage(this.name, this.emoji, this.regions, {this.tile});
+  final ColoringTile? tile;
   final String name;
   final String emoji;
 
@@ -1028,7 +1032,8 @@ ColoringPage _turtlePage() {
   ]);
 }
 
-final List<ColoringPage> coloringPages = [
+// Keep the original region ordering for previously saved artwork.
+final List<ColoringPage> legacyPages = [
   _housePage(),
   _fishPage(),
   _flowerPage(),
@@ -1042,3 +1047,51 @@ final List<ColoringPage> coloringPages = [
   _iceCreamPage(),
   _turtlePage(),
 ];
+
+/// The same source rectangle is used for previews, painting and export.
+class ColoringTile {
+  const ColoringTile(this.index);
+  final int index;
+  String get asset => 'assets/coloring/${index ~/ 9 + 1}.png';
+  Rect get source =>
+      Rect.fromLTWH(index % 3 * 418.0, index ~/ 3 % 3 * 418.0, 418, 418);
+  static final _images = <String, Future<ui.Image>>{};
+  Future<ui.Image> load() => _images.putIfAbsent(asset, () async {
+    final bytes = await rootBundle.load(asset);
+    final codec = await ui.instantiateImageCodec(Uint8List.sublistView(bytes));
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  });
+}
+
+late final List<ColoringPage> coloringPages;
+
+/// Precomputed contours keep taps deterministic and avoid running image
+/// segmentation on the device. The first region is always the background.
+Future<void> loadColoringPages() async {
+  final data =
+      jsonDecode(await rootBundle.loadString('assets/coloring/regions.json'))
+          as Map<String, dynamic>;
+  final pages = <ColoringPage>[];
+  for (final entry in data.entries) {
+    final regions = <Region>[];
+    for (final rings in entry.value as List) {
+      final path = Path()..fillType = PathFillType.evenOdd;
+      for (final ring in rings as List) {
+        final coords = (ring as List).cast<int>();
+        path.addPolygon([
+          for (int i = 0; i < coords.length; i += 2)
+            Offset(coords[i] * 100 / 417, coords[i + 1] * 100 / 417),
+        ], true);
+      }
+      regions.add(Region(path));
+    }
+    pages.add(
+      ColoringPage(entry.key, '', regions, tile: ColoringTile(pages.length)),
+    );
+  }
+  coloringPages = List.unmodifiable(pages);
+}

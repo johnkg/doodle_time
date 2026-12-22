@@ -152,6 +152,7 @@ class _DrawScreenState extends State<DrawScreen> {
 
   Future<void> _initialize() async {
     await Future.wait([c.restore(), _loadProgress()]);
+    if (mounted && c.page != null) setState(() => _colors = true);
     final guide = widget.initialGuide;
     if (mounted && guide != null) await _startGuide(guide, trace: true);
   }
@@ -376,6 +377,17 @@ class _DrawScreenState extends State<DrawScreen> {
     if (sound.enabled) speech.speak(line);
   }
 
+  Future<void> _selectPage(ColoringPage? page) async {
+    if ((c.canUndo || c.canRedo) && !await _confirmClear()) return;
+    if (!mounted) return;
+    c.setPage(page);
+    if (page != null && c.color == kPalette.last) c.setColor(kPalette[5]);
+    setState(() {
+      _guide = null;
+      _colors = page != null;
+    });
+  }
+
   void _pickPage() {
     showModalBottomSheet<void>(
       backgroundColor: studioPaper,
@@ -383,109 +395,111 @@ class _DrawScreenState extends State<DrawScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(children: [
-                const Expanded(
-                    child: Text('Drawing library', style: studioTitle)),
-                Text(
-                    '${drawingGuides.where((g) => _done.contains(g.name)).length} / ${drawingGuides.length}',
-                    style: studioLabel),
-                IconButton(
-                    tooltip: 'Close library',
-                    onPressed: () => Navigator.pop(ctx),
-                    icon: const Icon(Icons.close))
-              ]),
-              for (final track in lessonTracks) ...[
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    '${track.name}   ${track.guides.where((g) => _done.contains(g.name)).length}/${track.guides.length}',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: studioInk,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                LinearProgressIndicator(
-                  value:
-                      track.guides.where((g) => _done.contains(g.name)).length /
-                          track.guides.length,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                const SizedBox(height: 10),
-                // One chain of lessons: finish a lesson to open the next.
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (int i = 0; i < track.guides.length; i++) ...[
-                        if (i > 0)
-                          Container(
-                            width: 8,
+          child: DefaultTabController(
+              length: 2,
+              initialIndex: c.page == null ? 0 : 1,
+              child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Column(children: [
+                    Row(children: [
+                      const Expanded(
+                          child: Text('Drawing library', style: studioTitle)),
+                      IconButton(
+                          tooltip: 'Close library',
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close)),
+                    ]),
+                    TabBar(
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                        labelColor: studioAccent,
+                        indicatorColor: studioAccent,
+                        tabs: [
+                          Tab(text: 'Lessons · ${drawingGuides.length}'),
+                          Tab(
+                              text:
+                                  'Color a picture · ${coloringPages.length}'),
+                        ]),
+                    Expanded(
+                        child: TabBarView(children: [
+                      SingleChildScrollView(
+                          child: Column(children: [
+                        for (final track in lessonTracks) ...[
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${track.name}   ${track.guides.where((g) => _done.contains(g.name)).length}/${track.guides.length}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: studioInk,
+                              ),
+                            ),
                           ),
-                        _LessonNode(
-                          guide: track.guides[i],
-                          locked: !isUnlocked(track, i, _done),
-                          done: _done.contains(track.guides[i].name),
-                          onTap: () {
-                            if (!isUnlocked(track, i, _done)) {
-                              _explainLocked(lessonBefore(track, i)!);
-                              return;
-                            }
-                            Navigator.pop(ctx);
-                            _chooseMode(track.guides[i]);
-                          },
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              const Text(
-                'Color a picture',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: [
-                  _PageChoice(
-                    page: null,
-                    label: 'Blank',
-                    onTap: () {
-                      c.setPage(null);
-                      setState(() => _guide = null);
-                      Navigator.pop(ctx);
-                    },
-                  ),
-                  for (final p in coloringPages)
-                    _PageChoice(
-                      page: p,
-                      label: p.name,
-                      onTap: () {
-                        c.setPage(p);
-                        _colors = true;
-                        setState(() => _guide = null);
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+                          const SizedBox(height: 8),
+                          LinearProgressIndicator(
+                            value: track.guides
+                                    .where((g) => _done.contains(g.name))
+                                    .length /
+                                track.guides.length,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          const SizedBox(height: 10),
+                          // One chain of lessons: finish a lesson to open the next.
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                for (int i = 0;
+                                    i < track.guides.length;
+                                    i++) ...[
+                                  if (i > 0)
+                                    Container(
+                                      width: 8,
+                                    ),
+                                  _LessonNode(
+                                    guide: track.guides[i],
+                                    locked: !isUnlocked(track, i, _done),
+                                    done: _done.contains(track.guides[i].name),
+                                    onTap: () {
+                                      if (!isUnlocked(track, i, _done)) {
+                                        _explainLocked(lessonBefore(track, i)!);
+                                        return;
+                                      }
+                                      Navigator.pop(ctx);
+                                      _chooseMode(track.guides[i]);
+                                    },
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ])),
+                      GridView.builder(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          itemCount: coloringPages.length + 1,
+                          gridDelegate:
+                              const SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 154,
+                                  childAspectRatio: 0.84,
+                                  crossAxisSpacing: 10,
+                                  mainAxisSpacing: 12),
+                          itemBuilder: (_, index) {
+                            final page = index == coloringPages.length
+                                ? null
+                                : coloringPages[index];
+                            return _PageChoice(
+                                page: page,
+                                label: page?.name ?? 'Blank',
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  _selectPage(page);
+                                });
+                          }),
+                    ]))
+                  ])))),
     );
   }
 
@@ -980,10 +994,13 @@ class _DrawScreenState extends State<DrawScreen> {
                 child: Stack(fit: StackFit.expand, children: [
                   RepaintBoundary(
                     key: _boardKey,
-                    child: CustomPaint(
-                      size: size,
-                      painter: BoardPainter(c),
-                    ),
+                    child: c.page?.tile == null
+                        ? CustomPaint(size: size, painter: BoardPainter(c))
+                        : _Sheet(
+                            tile: c.page!.tile!,
+                            builder: (image) => CustomPaint(
+                                size: size,
+                                painter: BoardPainter(c, sheet: image))),
                   ),
                   if (_guide != null && _trace)
                     IgnorePointer(
@@ -1388,72 +1405,61 @@ class _PageChoice extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       side: const BorderSide(color: Color(0xffdae5e3), width: 1),
     );
+    final tile = page?.tile;
     return Material(
-      color: Colors.white,
-      shape: shape,
-      child: InkWell(
-        customBorder: shape,
-        onTap: onTap,
-        child: SizedBox(
-          width: 104,
-          height: 104,
-          child: Stack(
-            children: [
-              // Scale down instead of overflowing (long names, large system font).
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: Center(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (page == null)
-                          const Icon(Icons.note_add_outlined,
-                              size: 52, color: studioAccent)
-                        else
-                          _PagePreview(page!),
-                        Text(
-                          label,
-                          maxLines: 1,
+        color: Colors.white,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: onTap,
+            child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(children: [
+                  Expanded(
+                      child: tile == null
+                          ? const Icon(Icons.note_add_outlined,
+                              size: 42, color: studioAccent)
+                          : _Sheet(
+                              tile: tile,
+                              builder: (image) => FittedBox(
+                                  child: SizedBox.square(
+                                      dimension: 418,
+                                      child: Stack(children: [
+                                        Positioned(
+                                            left: -tile.source.left,
+                                            top: -tile.source.top,
+                                            child: RawImage(
+                                                image: image,
+                                                filterQuality:
+                                                    FilterQuality.medium))
+                                      ]))))),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
                           style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+                              fontWeight: FontWeight.w600,
+                              color: studioInk,
+                              fontSize: 15))),
+                ]))));
   }
 }
 
-class _PagePreview extends StatefulWidget {
-  const _PagePreview(this.page);
-  final ColoringPage page;
+/// Share a decoded sheet between grid cells and the active canvas.
+class _Sheet extends StatelessWidget {
+  const _Sheet({required this.tile, required this.builder});
+  final ColoringTile tile;
+  final Widget Function(ui.Image) builder;
   @override
-  State<_PagePreview> createState() => _PagePreviewState();
-}
-
-class _PagePreviewState extends State<_PagePreview> {
-  late final controller = DrawingController()..page = widget.page;
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-      dimension: 64,
-      child: FittedBox(
-          child: CustomPaint(
-              size: const Size.square(320),
-              painter: BoardPainter(controller))));
+  Widget build(BuildContext context) => FutureBuilder<ui.Image>(
+      future: tile.load(),
+      builder: (_, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Icon(Icons.broken_image_outlined));
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return builder(snapshot.requireData);
+      });
 }

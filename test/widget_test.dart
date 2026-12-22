@@ -44,6 +44,62 @@ Future<void> openSketchbook(WidgetTester tester, Widget app) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(loadColoringPages);
+  test('36 coloring pages use separate backgrounds and interiors', () {
+    expect(coloringPages, hasLength(36));
+    for (final page in coloringPages) {
+      expect(page.regions.length, greaterThan(1), reason: page.name);
+      expect(page.tile, isNotNull);
+    }
+    final c = DrawingController()..setPage(coloringPages[1]);
+    c.pointerDown(const Offset(50, 50), const Size.square(100));
+    expect((c.ops.single as FillOp).region, greaterThan(0));
+    c.undo();
+    expect(c.ops, isEmpty);
+    c.redo();
+    expect(c.ops, hasLength(1));
+    c.dispose();
+  });
+
+  test('saved vector art retains its original fill map', () {
+    final c = DrawingController()
+      ..decode('{"v":2,"page":"House","ops":[{"t":"f","i":1,"c":4278190080}]}');
+    expect(c.page, legacyPages.first);
+    expect(c.ops.single, isA<FillOp>());
+    final restored = DrawingController()..decode(c.encode());
+    expect(restored.page, legacyPages.first);
+    c.dispose();
+    restored.dispose();
+  });
+  testWidgets('selecting a coloring picture opens the fill tool',
+      (tester) async {
+    await tester.runAsync(() async {
+      for (final page in coloringPages) {
+        await page.tile!.load();
+      }
+    });
+    await openSketchbook(tester, const KidsDrawApp());
+    await tester.tap(find.byTooltip('Pictures'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Color a picture · 36'));
+    // Let the decoded sheet futures finish in the real async zone.
+    Future<void> settleSheets() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    await settleSheets();
+    expect(find.byType(RawImage), findsWidgets);
+    await tester.tap(find.text('Fish'));
+    await settleSheets();
+    expect(find.text('Fill'), findsOneWidget);
+    expect(find.text('Drawing library'), findsNothing);
+  });
+
   testWidgets('sketchbook switches between graphite and colors',
       (tester) async {
     await openSketchbook(tester, const KidsDrawApp());

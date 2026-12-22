@@ -4,10 +4,11 @@ import 'draw_screen.dart';
 import 'drawing_store.dart';
 import 'emoji_font.dart';
 import 'studio.dart';
+import 'pages.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await loadEmojiFont();
+  await Future.wait([loadEmojiFont(), loadColoringPages()]);
   runApp(
     KidsDrawApp(
       store: PrefsDrawingStore(),
