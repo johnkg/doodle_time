@@ -6,6 +6,7 @@ import 'package:doodle_time/daily.dart';
 import 'package:doodle_time/drawing_controller.dart';
 import 'package:doodle_time/drawing_store.dart';
 import 'package:doodle_time/guides.dart';
+import 'package:doodle_time/graphite.dart';
 import 'package:doodle_time/main.dart';
 import 'package:doodle_time/models.dart';
 import 'package:doodle_time/pages.dart';
@@ -43,6 +44,64 @@ Future<void> openSketchbook(WidgetTester tester, Widget app) async {
 }
 
 void main() {
+  testWidgets('sketchbook switches between graphite and colors',
+      (tester) async {
+    await openSketchbook(tester, const KidsDrawApp());
+    await tester.tap(find.text('Colors'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Graphite'));
+    await tester.pumpAndSettle();
+    expect(find.text('Colors'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pictures'));
+    await tester.pumpAndSettle();
+    expect(find.text('Drawing library'), findsOneWidget);
+    await tester.tap(find.text('Sphere'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Graphite study'));
+    await tester.pumpAndSettle();
+    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+  });
+
+  testWidgets('every drawing has four graphite illustrations and a check',
+      (tester) async {
+    for (final g in drawingGuides) {
+      if (!pencilCourse.contains(g)) {
+        expect(graphiteLessons[g.name], hasLength(5), reason: g.name);
+      }
+      await tester.pumpWidget(MaterialApp(
+          home: Row(children: [
+        for (int i = 0; i < 4; i++) Expanded(child: StudyArt(g, stage: i))
+      ])));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsNWidgets(4));
+    }
+  });
+  testWidgets('all paths list drawings and launch lessons from home',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const KidsDrawApp());
+    await tester.pumpAndSettle();
+    for (final t in lessonTracks) {
+      final button = find.text('${t.guides.length} drawings');
+      expect(button, findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('Start · ${t.guides.first.name}'), findsOneWidget);
+      expect(find.text(t.guides[1].name), findsOneWidget);
+    }
+    await tester.tap(find.text('Start · Fish'));
+    await tester.pumpAndSettle();
+    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    await tester.tap(find.text('Trace'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide tracing guide'), findsOneWidget);
+    expect(find.textContaining('step 1 of'), findsOneWidget);
+    await tester.tap(find.byTooltip('Learning path'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start · Fish'), findsOneWidget);
+  });
   for (final size in const [Size(390, 844), Size(1200, 800)]) {
     testWidgets('graphite course advances and restores progress on $size',
         (tester) async {
@@ -74,7 +133,7 @@ void main() {
     await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.byKey(const ValueKey('canvas')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pictures'));
+    await tester.tap(find.byTooltip('Pictures'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sphere'));
     await tester.pumpAndSettle();
@@ -87,17 +146,19 @@ void main() {
     expect(find.byTooltip('Draw in the app'), findsOneWidget);
     await tester.tap(find.byTooltip('Close lesson'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('PENCIL STUDIO'), findsNothing);
-    await tester.tap(find.text('Undo'));
+    expect(find.textContaining("Today's drawing"), findsNothing);
+    await tester.tap(find.byTooltip('Undo'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('PENCIL STUDIO'), findsOneWidget);
+    expect(find.textContaining("Today's drawing"), findsOneWidget);
   });
 
   testWidgets('studio restores progress, replays and advances', (tester) async {
     final progress = MemoryProgress()..done.add('Sphere');
     await openSketchbook(tester, KidsDrawApp(progressStore: progress));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Curved outlines'));
+    await tester.tap(find.byTooltip('Pictures'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pear'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('In the app'));
     await tester.pumpAndSettle();
@@ -124,14 +185,14 @@ void main() {
 
   testWidgets('app starts with action buttons', (tester) async {
     await openSketchbook(tester, const KidsDrawApp());
-    expect(find.text('Undo'), findsOneWidget);
-    expect(find.text('Pictures'), findsOneWidget);
-    expect(find.text('Grown-ups'), findsOneWidget);
+    expect(find.byTooltip('Undo'), findsOneWidget);
+    expect(find.byTooltip('Pictures'), findsOneWidget);
+    expect(find.byTooltip('Grown-ups'), findsOneWidget);
   });
 
   testWidgets('grown-ups button opens the math gate', (tester) async {
     await openSketchbook(tester, const KidsDrawApp());
-    await tester.tap(find.text('Grown-ups'));
+    await tester.tap(find.byTooltip('Grown-ups'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Grown-ups only'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
@@ -334,7 +395,7 @@ void main() {
 
     testWidgets('lesson walks through steps', (tester) async {
       await openSketchbook(tester, const KidsDrawApp());
-      await tester.tap(find.text('Pictures'));
+      await tester.tap(find.byTooltip('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
       await tester.pumpAndSettle();
@@ -437,7 +498,7 @@ void main() {
     testWidgets('finishing a lesson gives a sticker', (tester) async {
       final progress = MemoryProgress();
       await openSketchbook(tester, KidsDrawApp(progressStore: progress));
-      await tester.tap(find.text('Pictures'));
+      await tester.tap(find.byTooltip('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
       await tester.pumpAndSettle();
@@ -468,7 +529,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await openSketchbook(tester, const KidsDrawApp());
-        await tester.tap(find.text('Pictures'));
+        await tester.tap(find.byTooltip('Pictures'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Sun'));
         await tester.pumpAndSettle();
@@ -533,7 +594,7 @@ void main() {
     testWidgets('a locked lesson says which one opens it', (tester) async {
       final t = lessonTracks.first;
       await openSketchbook(tester, const KidsDrawApp());
-      await tester.tap(find.text('Pictures'));
+      await tester.tap(find.byTooltip('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(t.guides[1].name));
       await tester.pump();
@@ -547,7 +608,7 @@ void main() {
       final progress = MemoryProgress()..done = {t.guides[0].name};
       await openSketchbook(tester, KidsDrawApp(progressStore: progress));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pictures'));
+      await tester.tap(find.byTooltip('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(t.guides[1].name));
       await tester.pumpAndSettle();
@@ -558,7 +619,7 @@ void main() {
     testWidgets('grown-ups can unlock all lessons', (tester) async {
       final progress = MemoryProgress();
       await openSketchbook(tester, KidsDrawApp(progressStore: progress));
-      await tester.tap(find.text('Grown-ups'));
+      await tester.tap(find.byTooltip('Grown-ups'));
       await tester.pumpAndSettle();
       final question =
           (tester.widget(find.textContaining('What is')) as Text).data!;
@@ -575,7 +636,7 @@ void main() {
   group('draw on paper', () {
     Future<void> startSun(WidgetTester tester, String mode) async {
       await openSketchbook(tester, const KidsDrawApp());
-      await tester.tap(find.text('Pictures'));
+      await tester.tap(find.byTooltip('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
       await tester.pumpAndSettle();
@@ -611,7 +672,7 @@ void main() {
         (tester) async {
       final progress = MemoryProgress();
       await openSketchbook(tester, KidsDrawApp(progressStore: progress));
-      await tester.tap(find.text('Pictures'));
+      await tester.tap(find.byTooltip('Pictures'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
       await tester.pumpAndSettle();

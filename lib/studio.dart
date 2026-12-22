@@ -6,58 +6,12 @@ import 'guides.dart';
 import 'speech_service.dart';
 import 'unlock.dart';
 
-const _ink = Color(0xff182c3a);
-const _accent = Color(0xff007869);
-const _paper = Color(0xfff4f7f6);
-const _label = TextStyle(
-    fontSize: 12,
-    letterSpacing: 1.5,
-    fontWeight: FontWeight.w800,
-    color: _accent);
-const _title = TextStyle(
-    fontSize: 26,
-    fontWeight: FontWeight.w800,
-    color: _ink,
-    letterSpacing: -0.8);
-
-/// Each row of the tutorial sheet is one study. The boundaries follow
-/// the white gutters between the hand-drawn stages.
-class StudyArt extends StatelessWidget {
-  const StudyArt(this.study, {super.key, this.stage});
-  final int study;
-  final int? stage;
-  @override
-  Widget build(BuildContext context) {
-    const rows = [0, 300, 606, 879, 1097, 1402];
-    const cols = [0, 285, 560, 832, 1122];
-    final col = stage;
-    final sheet = col == null ? const Size(1254, 1254) : const Size(1122, 1402);
-    final tile = col == null
-        ? Rect.fromLTWH(study % 3 * 418.0, study ~/ 3 * 418.0, 418, 418)
-        : Rect.fromLTRB(cols[col].toDouble(), rows[study].toDouble(),
-            cols[col + 1].toDouble(), rows[study + 1].toDouble());
-    return FittedBox(
-        fit: BoxFit.contain,
-        child: SizedBox.fromSize(
-            size: tile.size,
-            child: Stack(children: [
-              Positioned(
-                  left: -tile.left,
-                  top: -tile.top,
-                  width: sheet.width,
-                  height: sheet.height,
-                  child: Image.asset(
-                      col == null ? 'assets/studies.png' : 'assets/stages.png',
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                      semanticLabel: pencilCourse[study].name)),
-            ])));
-  }
-}
+import 'graphite.dart';
+import 'studio_style.dart';
 
 class Studio extends StatefulWidget {
   const Studio({super.key, required this.sketchbook, this.store, this.now});
-  final WidgetBuilder sketchbook;
+  final Widget Function(DrawingGuide? guide) sketchbook;
   final ProgressStore? store;
   final DateTime Function()? now;
   @override
@@ -79,20 +33,90 @@ class _StudioState extends State<Studio> {
     } catch (_) {/* Keep session progress if storage is unavailable. */}
   }
 
+  int selected = 0;
+  LessonTrack get track => lessonTracks[selected];
+  List<DrawingGuide> get lessons => track.guides;
+
+  Future<void> sketch([DrawingGuide? guide]) async {
+    await Navigator.push(
+        context, MaterialPageRoute(builder: (_) => widget.sketchbook(guide)));
+    if (mounted) await load();
+  }
+
+  Widget preview(int i) => StudyArt(lessons[i]);
+
+  Widget selector(bool narrow) => LayoutBuilder(builder: (context, box) {
+        final columns = narrow ? 2 : 4;
+        return Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final (i, t) in lessonTracks.indexed)
+            SizedBox(
+                width: (box.maxWidth - 8 * (columns - 1)) / columns,
+                child: Semantics(
+                    selected: selected == i,
+                    button: true,
+                    child: Material(
+                        color: selected == i ? studioAccent : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                            onTap: () => setState(() => selected = i),
+                            child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
+                                child: Row(children: [
+                                  Icon(
+                                      [
+                                        Icons.draw_outlined,
+                                        Icons.park_outlined,
+                                        Icons.rocket_launch_outlined,
+                                        Icons.pets_outlined
+                                      ][i],
+                                      size: 21,
+                                      color: selected == i
+                                          ? Colors.white
+                                          : studioAccent),
+                                  const SizedBox(width: 9),
+                                  Expanded(
+                                      child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                        Text(t.name,
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                color: selected == i
+                                                    ? Colors.white
+                                                    : studioInk)),
+                                        Text('${t.guides.length} drawings',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: selected == i
+                                                    ? Colors.white
+                                                    : studioAccent))
+                                      ]))
+                                ]))))))
+        ]);
+      });
+
   Future<void> open(int i) async {
-    if (!isUnlocked(lessonTracks.first, i, done)) {
+    if (!isUnlocked(track, i, done)) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-            content: Text(
-                'Finish ${pencilCourse[i - 1].name} to open this study.')));
+            content:
+                Text('Finish ${lessons[i - 1].name} to open this study.')));
       return;
     }
+    final g = lessons[i];
     final finished = await Navigator.push<bool>(
-        context, MaterialPageRoute(builder: (_) => _Study(i)));
-    if (finished != true || !mounted) return;
+        context, MaterialPageRoute(builder: (_) => GraphiteStudy(g)));
+    if (!mounted || finished == null) return;
+    if (!finished) {
+      await sketch(g);
+      return;
+    }
     final today = widget.now?.call() ?? DateTime.now();
-    final g = pencilCourse[i];
+
     setState(() =>
         done = {...done, g.name, if (dailyGuide(today) == g) dayKey(today)});
     try {
@@ -107,36 +131,49 @@ class _StudioState extends State<Studio> {
 
   @override
   Widget build(BuildContext context) {
-    final count = pencilCourse.where((g) => done.contains(g.name)).length;
-    final next = pencilCourse.indexWhere((g) => !done.contains(g.name));
+    final count = lessons.where((g) => done.contains(g.name)).length;
+    final next = lessons.indexWhere((g) => !done.contains(g.name));
     final focus = next < 0 ? 0 : next;
     final narrow = MediaQuery.sizeOf(context).width < 680;
     final hero = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('PENCIL COURSE', style: _label),
+          Text('${track.name.toUpperCase()}   ·   ${lessons.length} DRAWINGS',
+              style: studioLabel),
           const SizedBox(height: 10),
-          Text('Learn to draw',
-              style: _title.copyWith(fontSize: narrow ? 30 : 42)),
+          Text(
+              [
+                'Learn to draw',
+                'Explore nature',
+                'Everyday shapes',
+                'Draw animals'
+              ][selected],
+              style: studioTitle.copyWith(fontSize: narrow ? 30 : 42)),
           const SizedBox(height: 8),
-          const Text(
-              'From simple shapes to a fox portrait. Grab a pencil, paper and an eraser.',
+          Text(
+              const [
+                'From simple shapes to a fox portrait. Grab a pencil, paper and an eraser.',
+                'From sunset reflections to snowy shadows, practice light and texture in pencil.',
+                'Build houses, trains and rockets from simple shapes. Try tracing the outlines on the canvas.',
+                'Start with a fish and work up to a lion. Practice wings, paws and fur one step at a time.'
+              ][selected],
               style: TextStyle(
                   fontSize: 16, height: 1.4, color: Color(0xff516371))),
           const SizedBox(height: 22),
           FilledButton.icon(
               style: FilledButton.styleFrom(
-                  backgroundColor: _accent, minimumSize: const Size(0, 50)),
+                  backgroundColor: studioAccent,
+                  minimumSize: const Size(0, 50)),
               onPressed: () => open(focus),
               icon: const Icon(Icons.play_arrow_rounded),
               label: Text(
-                  '${next < 0 ? "Practice" : count == 0 ? "Start" : "Continue"} · ${pencilCourse[focus].name}',
+                  '${next < 0 ? "Practice" : count == 0 ? "Start" : "Continue"} · ${lessons[focus].name}',
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold))),
         ]);
     return Scaffold(
-        backgroundColor: _paper,
+        backgroundColor: studioPaper,
         body: SafeArea(
             child: Center(
                 child: ConstrainedBox(
@@ -147,23 +184,19 @@ class _StudioState extends State<Studio> {
                         children: [
                           Row(children: [
                             const Icon(Icons.draw_rounded,
-                                color: _accent, size: 30),
+                                color: studioAccent, size: 30),
                             const SizedBox(width: 8),
                             Expanded(
                                 child: Text('Doodle Time',
-                                    style: _title.copyWith(fontSize: 21))),
+                                    style: studioTitle.copyWith(fontSize: 21))),
                             TextButton.icon(
-                                onPressed: () async {
-                                  await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                          builder: widget.sketchbook));
-                                  if (mounted) await load();
-                                },
+                                onPressed: () => sketch(),
                                 icon: const Icon(Icons.auto_stories_outlined),
                                 label: const Text('Sketchbook')),
                           ]),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
+                          selector(narrow),
+                          const SizedBox(height: 16),
                           Container(
                               padding: EdgeInsets.all(narrow ? 20 : 32),
                               decoration: BoxDecoration(
@@ -171,28 +204,33 @@ class _StudioState extends State<Studio> {
                                   borderRadius: BorderRadius.circular(28)),
                               child: narrow
                                   ? Column(children: [
-                                      const SizedBox(
-                                          height: 175, child: StudyArt(4)),
+                                      SizedBox(
+                                          height: 148,
+                                          child: preview(lessons.length - 1)),
                                       const SizedBox(height: 12),
                                       hero
                                     ])
                                   : Row(children: [
                                       Expanded(child: hero),
-                                      const Expanded(
-                                          child: SizedBox(
-                                              height: 270, child: StudyArt(4)))
+                                      Expanded(
+                                          child: Center(
+                                              child: SizedBox.square(
+                                                  dimension: 250,
+                                                  child: preview(
+                                                      lessons.length - 1))))
                                     ])),
                           const SizedBox(height: 28),
                           Row(children: [
-                            const Expanded(
-                                child: Text('Your path', style: _title)),
-                            Text('$count of ${pencilCourse.length} complete',
+                            Expanded(
+                                child: Text(track.name,
+                                    style: studioTitle.copyWith(fontSize: 21))),
+                            Text('$count of ${lessons.length} complete',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w600,
-                                    color: _accent))
+                                    color: studioAccent))
                           ]),
                           const SizedBox(height: 14),
-                          for (final (i, g) in pencilCourse.indexed)
+                          for (final (i, g) in lessons.indexed)
                             Row(children: [
                               SizedBox(
                                   width: 38,
@@ -202,20 +240,20 @@ class _StudioState extends State<Studio> {
                                       children: [
                                         Positioned(
                                             top: i == 0 ? 68 : 0,
-                                            bottom: i == pencilCourse.length - 1
+                                            bottom: i == lessons.length - 1
                                                 ? 68
                                                 : 0,
                                             width: 3,
                                             child: ColoredBox(
                                                 color: done.contains(g.name)
-                                                    ? _accent
+                                                    ? studioAccent
                                                     : const Color(0xffd8e4e1))),
                                         CircleAvatar(
                                             radius: 17,
                                             backgroundColor:
                                                 done.contains(g.name) ||
                                                         next == i
-                                                    ? _accent
+                                                    ? studioAccent
                                                     : const Color(0xffd8e4e1),
                                             child: done.contains(g.name)
                                                 ? const Icon(Icons.check,
@@ -227,7 +265,7 @@ class _StudioState extends State<Studio> {
                                                             FontWeight.bold,
                                                         color: next == i
                                                             ? Colors.white
-                                                            : _ink)))
+                                                            : studioInk)))
                                       ])),
                               const SizedBox(width: 10),
                               Expanded(
@@ -239,7 +277,7 @@ class _StudioState extends State<Studio> {
                                               BorderRadius.circular(20),
                                           side: BorderSide(
                                               color: next == i
-                                                  ? _accent
+                                                  ? studioAccent
                                                   : Colors.transparent,
                                               width: 2)),
                                       child: InkWell(
@@ -250,7 +288,7 @@ class _StudioState extends State<Studio> {
                                                 SizedBox.square(
                                                     dimension:
                                                         narrow ? 76 : 100,
-                                                    child: StudyArt(i)),
+                                                    child: preview(i)),
                                                 const SizedBox(width: 12),
                                                 Expanded(
                                                     child: Column(
@@ -259,12 +297,14 @@ class _StudioState extends State<Studio> {
                                                                 .start,
                                                         children: [
                                                       Text(g.name,
-                                                          style:
-                                                              _title.copyWith(
+                                                          style: studioTitle
+                                                              .copyWith(
                                                                   fontSize:
                                                                       20)),
                                                       Text(
-                                                          studioSkills[g.name]!,
+                                                          studioSkills[
+                                                                  g.name] ??
+                                                              '4 illustrated stages',
                                                           style: const TextStyle(
                                                               color: Color(
                                                                   0xff536574))),
@@ -275,25 +315,20 @@ class _StudioState extends State<Studio> {
                                                               : next == i
                                                                   ? 'Up next'
                                                                   : 'Level ${g.level}',
-                                                          style:
-                                                              const TextStyle(
-                                                                  color:
-                                                                      _accent,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .bold,
-                                                                  fontSize:
-                                                                      12)),
+                                                          style: const TextStyle(
+                                                              color:
+                                                                  studioAccent,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              fontSize: 12)),
                                                     ])),
                                                 Icon(
-                                                    isUnlocked(
-                                                            lessonTracks.first,
-                                                            i,
-                                                            done)
+                                                    isUnlocked(track, i, done)
                                                         ? Icons.chevron_right
                                                         : Icons
                                                             .lock_outline_rounded,
-                                                    color: _ink,
+                                                    color: studioInk,
                                                     size: 20)
                                               ]))))),
                             ]),
@@ -335,14 +370,15 @@ const _instructions = [
   ],
 ];
 
-class _Study extends StatefulWidget {
-  const _Study(this.index);
-  final int index;
+class GraphiteStudy extends StatefulWidget {
+  const GraphiteStudy(this.guide, {super.key, this.allowTrace = true});
+  final bool allowTrace;
+  final DrawingGuide guide;
   @override
-  State<_Study> createState() => _StudyState();
+  State<GraphiteStudy> createState() => _GraphiteStudyState();
 }
 
-class _StudyState extends State<_Study> {
+class _GraphiteStudyState extends State<GraphiteStudy> {
   int step = 0;
   final voice = SpeechService();
   @override
@@ -358,9 +394,9 @@ class _StudyState extends State<_Study> {
 
   @override
   Widget build(BuildContext context) {
-    final i = widget.index;
-    final g = pencilCourse[i];
-    final text = _instructions[i][step];
+    final g = widget.guide;
+    final lesson = graphiteLessons[g.name];
+    final text = lesson?[step] ?? _instructions[pencilCourse.indexOf(g)][step];
     final wide = MediaQuery.sizeOf(context).width >= 800;
     final art = InteractiveViewer(
         key: ValueKey(step),
@@ -373,7 +409,7 @@ class _StudyState extends State<_Study> {
                 child: SizedBox.expand(
                     child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: StudyArt(i, stage: step))))));
+                        child: StudyArt(g, stage: step))))));
     final panel = SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -381,7 +417,8 @@ class _StudyState extends State<_Study> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
-                Expanded(child: Text('STEP ${step + 1} OF 4', style: _label)),
+                Expanded(
+                    child: Text('STEP ${step + 1} OF 4', style: studioLabel)),
                 IconButton(
                     tooltip: 'Read aloud',
                     icon: const Icon(Icons.volume_up_outlined),
@@ -394,17 +431,17 @@ class _StudyState extends State<_Study> {
                     'Add shadows',
                     'Finish the details'
                   ][step],
-                  style: _title),
+                  style: studioTitle),
               const SizedBox(height: 10),
               Text(text,
-                  style:
-                      const TextStyle(fontSize: 17, height: 1.4, color: _ink)),
+                  style: const TextStyle(
+                      fontSize: 17, height: 1.4, color: studioInk)),
               if (step == 3)
                 Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(studioChecks[g.name]!,
+                    child: Text(lesson?.last ?? studioChecks[g.name]!,
                         style: const TextStyle(
-                            color: _accent, fontWeight: FontWeight.bold))),
+                            color: studioAccent, fontWeight: FontWeight.bold))),
               const SizedBox(height: 18),
               Row(children: [
                 for (int k = 0; k < 4; k++)
@@ -416,7 +453,7 @@ class _StudyState extends State<_Study> {
                               shape: RoundedRectangleBorder(
                                   side: BorderSide(
                                       color: k == step
-                                          ? _accent
+                                          ? studioAccent
                                           : Colors.transparent,
                                       width: 2),
                                   borderRadius: BorderRadius.circular(12)),
@@ -431,7 +468,7 @@ class _StudyState extends State<_Study> {
                                           child: Padding(
                                               padding: const EdgeInsets.all(6),
                                               child:
-                                                  StudyArt(i, stage: k))))))))
+                                                  StudyArt(g, stage: k))))))))
               ]),
               const SizedBox(height: 20),
               Row(children: [
@@ -443,7 +480,7 @@ class _StudyState extends State<_Study> {
                 Expanded(
                     child: FilledButton(
                         style: FilledButton.styleFrom(
-                            backgroundColor: _accent,
+                            backgroundColor: studioAccent,
                             minimumSize: const Size(0, 52)),
                         onPressed: () {
                           if (step == 3) {
@@ -460,13 +497,20 @@ class _StudyState extends State<_Study> {
         backgroundColor: Colors.white,
         appBar: AppBar(
             backgroundColor: Colors.white,
-            title: Text(g.name, style: _title),
+            title: Text(g.name, style: studioTitle),
+            actions: [
+              if (widget.allowTrace)
+                TextButton.icon(
+                    onPressed: () => Navigator.pop(context, false),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Trace'))
+            ],
             centerTitle: true,
             bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(4),
                 child: LinearProgressIndicator(
-                    color: _accent,
-                    backgroundColor: _paper,
+                    color: studioAccent,
+                    backgroundColor: studioPaper,
                     value: (step + 1) / 4))),
         body: SafeArea(
             child: wide
@@ -474,7 +518,7 @@ class _StudyState extends State<_Study> {
                     Expanded(child: art),
                     Container(
                         width: 380,
-                        color: _paper,
+                        color: studioPaper,
                         alignment: Alignment.center,
                         child: panel)
                   ])
@@ -482,7 +526,7 @@ class _StudyState extends State<_Study> {
                     builder: (_, box) => Column(children: [
                           Expanded(child: art),
                           Container(
-                              color: _paper,
+                              color: studioPaper,
                               constraints: BoxConstraints(
                                   maxHeight: box.maxHeight * 0.56),
                               child: panel)
