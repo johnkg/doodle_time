@@ -4,10 +4,11 @@ import 'draw_screen.dart';
 import 'drawing_store.dart';
 import 'emoji_font.dart';
 import 'studio.dart';
+import 'pages.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await loadEmojiFont();
+  await Future.wait([loadEmojiFont(), loadColoringPages()]);
   runApp(
     KidsDrawApp(
       store: PrefsDrawingStore(),
@@ -39,7 +40,8 @@ class KidsDrawApp extends StatelessWidget {
       home: Studio(
           store: progressStore,
           now: now,
-          sketchbook: (guide) => DrawScreen(
+          sketchbook: (guide, page) => DrawScreen(
+                initialPage: page,
                 initialGuide: guide,
                 store: store,
                 progressStore: progressStore,

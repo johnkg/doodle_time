@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'drawing_controller.dart';
@@ -8,9 +9,10 @@ import 'pages.dart';
 /// Paints, bottom to top: white paper, color fills, strokes + stamps
 /// (in their own layer so the eraser only removes strokes), page outlines.
 class BoardPainter extends CustomPainter {
-  BoardPainter(this.c) : super(repaint: c);
+  BoardPainter(this.c, {this.sheet}) : super(repaint: c);
 
   final DrawingController c;
+  final ui.Image? sheet;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -21,10 +23,23 @@ class BoardPainter extends CustomPainter {
     List<Path> paths = const [];
     if (page != null) {
       final m = pageMatrix(size);
-      paths = [for (final r in page.regions) r.path.transform(m.storage)];
+      if (page.tile == null) {
+        paths = [for (final r in page.regions) r.path.transform(m.storage)];
+      }
       final fills = <int, Color>{};
       for (final op in c.ops) {
         if (op is FillOp) fills[op.region] = op.color;
+      }
+      if (page.tile != null) {
+        canvas.save();
+        canvas.transform(m.storage);
+        for (final fill in fills.entries) {
+          if (fill.key >= 0 && fill.key < page.regions.length) {
+            canvas.drawPath(
+                page.regions[fill.key].path, Paint()..color = fill.value);
+          }
+        }
+        canvas.restore();
       }
       for (int i = 0; i < paths.length; i++) {
         canvas.drawPath(
@@ -48,6 +63,21 @@ class BoardPainter extends CustomPainter {
     if (live != null) _drawStroke(canvas, size, live);
     canvas.restore();
 
+    if (page?.tile != null) {
+      if (sheet != null) {
+        canvas.drawImageRect(
+            sheet!,
+            page!.tile!.source,
+            Rect.fromCenter(
+                center: rect.center,
+                width: size.shortestSide,
+                height: size.shortestSide),
+            Paint()
+              ..filterQuality = FilterQuality.medium
+              ..blendMode = BlendMode.multiply);
+      }
+      return;
+    }
     if (page != null) {
       final outline = Paint()
         ..style = PaintingStyle.stroke
@@ -94,7 +124,8 @@ class BoardPainter extends CustomPainter {
   static Size? _coverSize;
   static List<Path?> _covers = const [];
 
-  static List<Path?> _coversFor(ColoringPage page, Size size, List<Path> paths) {
+  static List<Path?> _coversFor(
+      ColoringPage page, Size size, List<Path> paths) {
     if (page == _coverPage && size == _coverSize) return _covers;
     final covers = List<Path?>.filled(paths.length, null);
     Path? above;
