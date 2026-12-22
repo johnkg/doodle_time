@@ -14,12 +14,13 @@ names = [
     'Apple','Train','Robot','Bird','Octopus','Penguin','Bunny','Dog','Giraffe',
     'Lion','Dolphin','Balloon','Elephant','Owl','Cake','Castle','Seahorse','Rose',
     'Whale','Strawberry','Kite','Bee','Shell','Dinosaur','Jellyfish','Tulip','Snail',
+    'Red panda','Hibiscus','Sea turtle','Horse','Pineapple','Hummingbird','Crab','Eagle','Maple leaf',
 ]
 
-def regions(gray, name):
+def regions(gray, name, origin):
     # A little clearance bridges breaks in contours and ignores faint hatching.
     radius = 2
-    cutoff = {'Fox': 210, 'Octopus': 202, 'Giraffe': 192, 'Dog': 184, 'Bunny': 204, 'Snail': 100, 'Shell': 110}.get(name,160)
+    cutoff = {'Fox': 210, 'Octopus': 202, 'Giraffe': 192, 'Dog': 184, 'Bunny': 204, 'Snail': 100, 'Shell': 110, 'Red panda': 205, 'Maple leaf': 114}.get(name,160)
     ink = (gray < cutoff).astype('uint8')
     if name == "Bee":
         # Keep the head selectable despite the dense texture around the eye.
@@ -40,6 +41,24 @@ def regions(gray, name):
     }
     for line in seams.get(name,[]):
         cv2.polylines(blocked,[np.array(line)],False,1,4)
+    # Join the tiny scales and feathers inside each contour into one
+    # tappable area. These inset polygons are in source sheet coordinates.
+    groups = {
+        'Sea turtle': [
+            [(891,75),(933,47),(989,32),(1032,37),(1067,58),(1073,76),(1026,78),(979,74)],
+            [(1151,150),(1194,160),(1222,190),(1242,227),(1241,275),(1226,330),(1206,351),(1198,322),(1192,246),(1176,196),(1152,187)],
+            [(832,322),(862,278),(896,253),(906,282),(882,306)],
+            [(910,405),(909,359),(937,311),(1004,312),(977,361),(942,399),(920,408)],
+            [(1117,77),(1152,45),(1192,22),(1217,25),(1226,42),(1198,73),(1170,93),(1151,124)],
+        ],
+        'Hummingbird': [
+            [(1061,584),(1080,551),(1100,535),(1130,533),(1153,541),(1128,555),(1102,594),(1100,613)],
+        ],
+    }
+    for polygon in groups.get(name, []):
+        local = np.array(polygon)-origin
+        cv2.fillPoly(blocked, [local], 0)
+        cv2.polylines(blocked, [local], True, 1, 5)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(1-blocked, connectivity=4)
     ids = [i for i in range(1,n) if stats[i,4]>=215]
     # Extend each tappable area back to the pencil line. Ignore tiny flecks.
@@ -62,6 +81,11 @@ def regions(gray, name):
 # Individual crop boxes keep the tips of tails and petals inside each tile.
 # Pad the tap map to a square without stretching the original art.
 boxes = {
+    "Red panda": (0, 0, 422, 436), "Hibiscus": (422, 0, 816, 415),
+    "Sea turtle": (816, 0, 1254, 420), "Horse": (0, 436, 430, 830),
+    "Pineapple": (430, 415, 820, 836), "Hummingbird": (820, 420, 1254, 835),
+    "Crab": (0, 830, 413, 1254), "Eagle": (413, 836, 839, 1254),
+    "Maple leaf": (839, 835, 1254, 1254),
     'Whale': (0, 0, 422, 420), 'Strawberry': (422, 0, 820, 420),
     'Kite': (822, 0, 1254, 430), 'Bee': (0, 420, 416, 814),
     'Shell': (416, 420, 814, 814), 'Dinosaur': (814, 430, 1254, 814),
@@ -86,6 +110,6 @@ for sheet in range(len(names) // 9):
         gray[top:top+height,left:left+width] = crop
         if name in boxes:
             bounds[name] = [x,y,right,bottom,size]
-        output[name]=regions(gray,name)
+        output[name]=regions(gray,name,(x-left,y-top))
 (folder/'regions.json').write_text(json.dumps(output,separators=(',',':')))
 (folder/'bounds.json').write_text(json.dumps(bounds,indent=2)+'\n')

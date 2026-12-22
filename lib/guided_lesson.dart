@@ -1,0 +1,387 @@
+import 'package:flutter/material.dart';
+
+import 'guide_painter.dart';
+import 'guides.dart';
+import 'lesson_practice.dart';
+import 'line_study.dart';
+import 'speech_service.dart';
+import 'studio_style.dart';
+
+class LineStudy extends StatefulWidget {
+  const LineStudy(this.guide, {super.key, this.allowTrace = true});
+  final bool allowTrace;
+  final DrawingGuide guide;
+  @override
+  State<LineStudy> createState() => _LineStudyState();
+}
+
+class _LineStudyState extends State<LineStudy>
+    with SingleTickerProviderStateMixin {
+  late final guide = lineGuide(widget.guide);
+  late final strokes =
+      List.generate(guide.steps.length, (_) => <PracticeStroke>[]);
+  final voice = SpeechService();
+  late final AnimationController demo = AnimationController(vsync: this);
+  int step = 0;
+  int? pointer;
+  bool drawing = false, paper = false, slow = false, hints = true;
+  PracticeCheck? check;
+  String? feedback;
+  bool get last => step == guide.steps.length - 1;
+  GuideStep get current => guide.steps[step];
+  List<PracticeStroke> get marks => strokes[step];
+
+  @override
+  void initState() {
+    super.initState();
+    play();
+  }
+
+  void play({bool resume = false}) {
+    final ms = (2200 + 400 * current.shapes.length).clamp(3000, 8500);
+    demo.duration = Duration(milliseconds: ms * (slow ? 2 : 1));
+    demo.forward(from: resume ? demo.value : 0);
+  }
+
+  @override
+  void dispose() {
+    demo.dispose();
+    voice.dispose();
+    super.dispose();
+  }
+
+  void change(int index) {
+    voice.dispose();
+    setState(() {
+      step = index;
+      drawing = false;
+      hints = true;
+      pointer = null;
+      check = null;
+      feedback = null;
+      play();
+    });
+  }
+
+  void advance() {
+    if (last) {
+      Navigator.pop(context, true);
+    } else {
+      change(step + 1);
+    }
+  }
+
+  void edit(VoidCallback update) {
+    setState(() {
+      check = null;
+      feedback = null;
+      update();
+    });
+  }
+
+  void practice() {
+    demo.stop();
+    setState(() {
+      drawing = true;
+      paper = false;
+    });
+  }
+
+  Widget pad() => LayoutBuilder(builder: (context, box) {
+        Offset point(Offset p) => Offset(
+            (p.dx * 100 / box.maxWidth).clamp(0, 100),
+            (p.dy * 100 / box.maxHeight).clamp(0, 100));
+        return Listener(
+            key: const ValueKey('lesson-pad'),
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (event) {
+              if (pointer != null) return;
+              pointer = event.pointer;
+              edit(() => marks.add([point(event.localPosition)]));
+            },
+            onPointerMove: (event) {
+              if (pointer != event.pointer) return;
+              final next = point(event.localPosition);
+              if ((next - marks.last.last).distance > .35) {
+                setState(() => marks.last.add(next));
+              }
+            },
+            onPointerUp: (event) {
+              if (pointer == event.pointer) setState(() => pointer = null);
+            },
+            onPointerCancel: (event) {
+              if (pointer == event.pointer) setState(() => pointer = null);
+            },
+            child: CustomPaint(
+                size: box.biggest,
+                painter: PracticePainter(guide, step, strokes, hints, check)));
+      });
+
+  Widget demonstration() => InteractiveViewer(
+      key: ValueKey(step),
+      maxScale: 4,
+      child: AnimatedBuilder(
+          animation: demo,
+          builder: (_, child) => CustomPaint(
+                size: Size.infinite,
+                painter: GuidePreviewPainter(guide, step, progress: demo.value),
+              )));
+
+  Widget controls() => drawing
+      ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          TextButton.icon(
+              onPressed: () {
+                setState(() {
+                  drawing = false;
+                  pointer = null;
+                  play();
+                });
+              },
+              icon: const Icon(Icons.replay),
+              label: const Text('Watch again')),
+          IconButton(
+              tooltip: hints ? 'Hide guide' : 'Show guide',
+              onPressed: () => setState(() => hints = !hints),
+              icon: Icon(hints
+                  ? Icons.visibility_outlined
+                  : Icons.visibility_off_outlined)),
+          IconButton(
+              tooltip: 'Undo stroke',
+              onPressed: marks.isEmpty || pointer != null
+                  ? null
+                  : () => edit(() => marks.removeLast()),
+              icon: const Icon(Icons.undo)),
+          IconButton(
+              tooltip: 'Retry step',
+              onPressed: marks.isEmpty || pointer != null
+                  ? null
+                  : () => edit(marks.clear),
+              icon: const Icon(Icons.refresh)),
+        ])
+      : AnimatedBuilder(
+          animation: demo,
+          builder: (_, child) => Row(children: [
+                IconButton(
+                    tooltip: demo.isAnimating
+                        ? 'Pause'
+                        : demo.isCompleted
+                            ? 'Replay'
+                            : 'Play',
+                    onPressed: () => setState(() {
+                          if (demo.isAnimating) {
+                            demo.stop();
+                          } else {
+                            play(resume: !demo.isCompleted);
+                          }
+                        }),
+                    icon: Icon(demo.isAnimating
+                        ? Icons.pause_rounded
+                        : demo.isCompleted
+                            ? Icons.replay
+                            : Icons.play_arrow_rounded)),
+                Expanded(
+                    child: Slider(
+                  activeColor: studioAccent,
+                  value: demo.value,
+                  onChanged: (v) {
+                    demo.value = v;
+                  },
+                )),
+                TextButton(
+                    onPressed: () => setState(() {
+                          slow = !slow;
+                          if (demo.isAnimating) play(resume: true);
+                        }),
+                    child: Text(slow ? '0.5×' : '1×')),
+              ]));
+
+  Widget board() => Column(children: [
+        Expanded(
+            child: Center(
+                child: AspectRatio(
+                    aspectRatio: 1,
+                    child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: ColoredBox(
+                            color: Colors.white,
+                            child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: drawing ? pad() : demonstration())))))),
+        ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: controls()),
+      ]);
+
+  String get prompt {
+    if (feedback != null && drawing) return feedback!;
+    if (paper) {
+      if (last) {
+        return studioChecks[guide.name] ??
+            'Compare the outer shape and small details with your picture. What would you like to change?';
+      }
+      return 'Copy this step on paper. Check the size and position before moving on.';
+    }
+    if (drawing) {
+      return 'Draw over the pale lines, or hide the guide to try it yourself.';
+    }
+    return 'Watch the new strokes. Replay or slow them down when you need to.';
+  }
+
+  Widget panel() => SingleChildScrollView(
+      key: ValueKey((step, drawing, paper)),
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+              child: Text('STEP ${step + 1} OF ${guide.steps.length}',
+                  style: studioLabel)),
+          IconButton(
+              tooltip: 'Read aloud',
+              onPressed: () => voice.speak('${current.text} $prompt'),
+              icon: const Icon(Icons.volume_up_outlined, color: studioAccent)),
+        ]),
+        Text(
+            drawing
+                ? 'Your turn'
+                : paper
+                    ? 'Draw on paper'
+                    : 'Watch closely',
+            style: studioTitle),
+        const SizedBox(height: 6),
+        Text(current.text,
+            style:
+                const TextStyle(fontSize: 17, height: 1.3, color: studioInk)),
+        const SizedBox(height: 10),
+        Text(prompt,
+            style: const TextStyle(
+                fontSize: 15,
+                height: 1.3,
+                color: studioAccent,
+                fontWeight: FontWeight.w600)),
+        const SizedBox(height: 14),
+        Row(children: [
+          for (int i = 0; i < guide.steps.length; i++)
+            Expanded(
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: Material(
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(
+                            side: BorderSide(
+                                width: 2,
+                                color: i == step
+                                    ? studioAccent
+                                    : Colors.transparent),
+                            borderRadius: BorderRadius.circular(12)),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                            onTap: () => change(i),
+                            child: Semantics(
+                                label: 'Step ${i + 1}',
+                                selected: i == step,
+                                child: SizedBox(
+                                    height: 58,
+                                    child: Padding(
+                                        padding: const EdgeInsets.all(6),
+                                        child: StudyArt(widget.guide,
+                                            stage: i)))))))),
+        ])
+      ]));
+
+  Widget actions() {
+    final ready = paper || (drawing && feedback != null);
+    return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+        child: Row(children: [
+          IconButton.outlined(
+              tooltip: 'Previous',
+              onPressed: step == 0 ? null : () => change(step - 1),
+              icon: const Icon(Icons.arrow_back)),
+          const SizedBox(width: 4),
+          TextButton(
+              onPressed: () {
+                if (paper) {
+                  practice();
+                } else {
+                  setState(() {
+                    pointer = null;
+                    drawing = false;
+                    paper = true;
+                    demo.value = 1;
+                  });
+                }
+              },
+              child: Text(paper ? 'In app' : 'On paper')),
+          const SizedBox(width: 6),
+          Expanded(
+              child: FilledButton(
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 50),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      backgroundColor: studioAccent),
+                  onPressed: ready
+                      ? advance
+                      : !drawing
+                          ? practice
+                          : marks.isEmpty
+                              ? null
+                              : () {
+                                  setState(() {
+                                    check = PracticeCheck(current);
+                                    feedback = check!.evaluate(marks);
+                                  });
+                                },
+                  child: Text(
+                      ready
+                          ? (last ? 'Finish study' : 'Next step')
+                          : drawing
+                              ? 'Check lines'
+                              : 'Try it',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)))),
+        ]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width >= 800 || (size.width >= 560 && size.height < 500);
+    final details = ColoredBox(
+        color: studioPaper,
+        child: Column(children: [Expanded(child: panel()), actions()]));
+    return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+            title: Text(guide.name, style: studioTitle.copyWith(fontSize: 22)),
+            centerTitle: true,
+            backgroundColor: Colors.white,
+            actions: [
+              if (widget.allowTrace)
+                TextButton.icon(
+                    onPressed: () => Navigator.pop(context, false),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Trace'))
+            ],
+            bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(4),
+                child: LinearProgressIndicator(
+                    color: studioAccent,
+                    backgroundColor: studioPaper,
+                    value: (step + 1) / guide.steps.length))),
+        body: SafeArea(
+            child: LayoutBuilder(
+                builder: (context, box) => wide
+                    ? Row(children: [
+                        Expanded(child: board()),
+                        SizedBox(
+                            width: (box.maxWidth * .45).clamp(310, 420),
+                            child: details)
+                      ])
+                    : Column(children: [
+                        Expanded(child: board()),
+                        SizedBox(
+                            height: (box.maxHeight * .49).clamp(180, 352),
+                            child: details)
+                      ]))));
+  }
+}

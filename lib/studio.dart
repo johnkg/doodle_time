@@ -5,7 +5,7 @@ import 'pages.dart';
 import 'coloring_gallery.dart';
 import 'drawing_store.dart';
 import 'guides.dart';
-import 'speech_service.dart';
+import 'guided_lesson.dart';
 import 'unlock.dart';
 
 import 'line_study.dart';
@@ -188,7 +188,7 @@ class _StudioState extends State<Studio> {
                 'From simple shapes to a fox portrait. Grab a pencil, paper and an eraser.',
                 'Draw the sun, trees and flowers using circles, curves and simple lines.',
                 'Build houses, trains and rockets from simple shapes. Try tracing the outlines on the canvas.',
-                'Start with a fish and work up to a lion. Practice wings, paws and fur one step at a time.'
+                'Start with a fish and work up to a whale. Practice wings, paws and fur one step at a time.'
               ][selected],
               style: TextStyle(
                   fontSize: 16, height: 1.4, color: Color(0xff516371))),
@@ -411,170 +411,5 @@ class _StudioState extends State<Studio> {
                             ]),
                           const SizedBox(height: 24),
                         ])))));
-  }
-}
-
-class LineStudy extends StatefulWidget {
-  const LineStudy(this.guide, {super.key, this.allowTrace = true});
-  final bool allowTrace;
-  final DrawingGuide guide;
-  @override
-  State<LineStudy> createState() => _LineStudyState();
-}
-
-class _LineStudyState extends State<LineStudy> {
-  int step = 0;
-  final voice = SpeechService();
-  @override
-  void dispose() {
-    voice.dispose();
-    super.dispose();
-  }
-
-  void change(int i) {
-    voice.dispose();
-    setState(() => step = i);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final g = widget.guide;
-    final text = lineGuide(g).steps[step].text;
-    final wide = MediaQuery.sizeOf(context).width >= 800;
-    final art = InteractiveViewer(
-        key: ValueKey(step),
-        minScale: 1,
-        maxScale: 4,
-        child: Center(
-            child: ConstrainedBox(
-                constraints:
-                    const BoxConstraints(maxWidth: 620, maxHeight: 620),
-                child: SizedBox.expand(
-                    child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: StudyArt(g, stage: step))))));
-    final panel = SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(children: [
-                Expanded(
-                    child: Text('STEP ${step + 1} OF 4', style: studioLabel)),
-                IconButton(
-                    tooltip: 'Read aloud',
-                    icon: const Icon(Icons.volume_up_outlined),
-                    onPressed: () => voice.speak(text)),
-              ]),
-              Text(
-                  const [
-                    'Build the shape',
-                    'Refine the outline',
-                    'Add details',
-                    'Finish the drawing'
-                  ][step],
-                  style: studioTitle),
-              const SizedBox(height: 10),
-              Text(text,
-                  style: const TextStyle(
-                      fontSize: 17, height: 1.4, color: studioInk)),
-              if (step == 3)
-                Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                        studioChecks[g.name] ??
-                            'Compare your drawing with the example. Did you include all the details?',
-                        style: const TextStyle(
-                            color: studioAccent, fontWeight: FontWeight.bold))),
-              const SizedBox(height: 18),
-              Row(children: [
-                for (int k = 0; k < 4; k++)
-                  Expanded(
-                      child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: Material(
-                              color: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                  side: BorderSide(
-                                      color: k == step
-                                          ? studioAccent
-                                          : Colors.transparent,
-                                      width: 2),
-                                  borderRadius: BorderRadius.circular(12)),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                  onTap: () => change(k),
-                                  child: Semantics(
-                                      label: 'Step ${k + 1}',
-                                      selected: k == step,
-                                      child: AspectRatio(
-                                          aspectRatio: 1,
-                                          child: Padding(
-                                              padding: const EdgeInsets.all(6),
-                                              child:
-                                                  StudyArt(g, stage: k))))))))
-              ]),
-              const SizedBox(height: 20),
-              Row(children: [
-                IconButton.outlined(
-                    tooltip: 'Previous',
-                    onPressed: step == 0 ? null : () => change(step - 1),
-                    icon: const Icon(Icons.arrow_back)),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: FilledButton(
-                        style: FilledButton.styleFrom(
-                            backgroundColor: studioAccent,
-                            minimumSize: const Size(0, 52)),
-                        onPressed: () {
-                          if (step == 3) {
-                            Navigator.pop(context, true);
-                          } else {
-                            change(step + 1);
-                          }
-                        },
-                        child: Text(step == 3 ? 'Finish study' : 'Next step',
-                            style: const TextStyle(fontSize: 17)))),
-              ])
-            ]));
-    return Scaffold(
-        backgroundColor: Colors.white,
-        appBar: AppBar(
-            backgroundColor: Colors.white,
-            title: Text(g.name, style: studioTitle),
-            actions: [
-              if (widget.allowTrace)
-                TextButton.icon(
-                    onPressed: () => Navigator.pop(context, false),
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Trace'))
-            ],
-            centerTitle: true,
-            bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(4),
-                child: LinearProgressIndicator(
-                    color: studioAccent,
-                    backgroundColor: studioPaper,
-                    value: (step + 1) / 4))),
-        body: SafeArea(
-            child: wide
-                ? Row(children: [
-                    Expanded(child: art),
-                    Container(
-                        width: 380,
-                        color: studioPaper,
-                        alignment: Alignment.center,
-                        child: panel)
-                  ])
-                : LayoutBuilder(
-                    builder: (_, box) => Column(children: [
-                          Expanded(child: art),
-                          Container(
-                              color: studioPaper,
-                              constraints: BoxConstraints(
-                                  maxHeight: box.maxHeight * 0.56),
-                              child: panel)
-                        ]))));
   }
 }
