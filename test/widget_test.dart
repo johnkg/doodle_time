@@ -46,8 +46,8 @@ Future<void> openSketchbook(WidgetTester tester, Widget app) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadColoringPages);
-  test('45 coloring pages use separate backgrounds and interiors', () {
-    expect(coloringPages, hasLength(45));
+  test('54 coloring pages use separate backgrounds and interiors', () {
+    expect(coloringPages, hasLength(54));
     for (final page in coloringPages) {
       expect(page.regions.length, greaterThan(1), reason: page.name);
       expect(page.tile, isNotNull);
@@ -82,7 +82,7 @@ void main() {
     await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.byTooltip('Pictures'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Color a picture · 45'));
+    await tester.tap(find.text('Color a picture · 54'));
     // Let the decoded sheet futures finish in the real async zone.
     Future<void> settleSheets() async {
       await tester.pump();
@@ -147,6 +147,46 @@ void main() {
       expect(find.byType(Image), findsNothing);
     }
   });
+  testWidgets('guided practice lets learners replay, check and retry strokes',
+      (tester) async {
+    await tester.pumpWidget(const KidsDrawApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start · Sphere'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Replay'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1×'));
+    await tester.pumpAndSettle();
+    expect(find.text('0.5×'), findsOneWidget);
+    await tester.tap(find.text('Try it'));
+    await tester.pumpAndSettle();
+    final pad = find.byKey(const ValueKey('lesson-pad'));
+    final rect = tester.getRect(pad);
+    Future<void> draw(double x, double y, double dx, double dy) async {
+      await tester.dragFrom(
+          rect.topLeft + Offset(x * rect.width, y * rect.height),
+          Offset(dx * rect.width, dy * rect.height));
+      await tester.pumpAndSettle();
+    }
+
+    await draw(.13, .46, .60, 0);
+    await tester.tap(find.text('Check lines'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('orange dots'), findsOneWidget);
+    await tester.tap(find.byTooltip('Undo stroke'));
+    await tester.pumpAndSettle();
+    await draw(.13, .46, .60, 0);
+    await draw(.43, .16, 0, .60);
+    await tester.tap(find.text('Check lines'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You followed'), findsOneWidget);
+    await tester.tap(find.text('Next step'));
+    await tester.pumpAndSettle();
+    expect(find.text('STEP 2 OF 4'), findsOneWidget);
+  });
+
   testWidgets('all paths list drawings and launch lessons from home',
       (tester) async {
     tester.view.physicalSize = const Size(1200, 1100);
@@ -183,6 +223,8 @@ void main() {
       await tester.pumpWidget(KidsDrawApp(progressStore: store));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start · Sphere'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('On paper'));
       await tester.pumpAndSettle();
       for (int i = 1; i <= 4; i++) {
         expect(find.text('STEP $i OF 4'), findsOneWidget);

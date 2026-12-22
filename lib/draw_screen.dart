@@ -11,7 +11,7 @@ import 'drawing_controller.dart';
 import 'drawing_store.dart';
 import 'guide_painter.dart';
 import 'line_study.dart';
-import 'studio.dart';
+import 'guided_lesson.dart';
 import 'guides.dart';
 import 'models.dart';
 import 'pages.dart';
