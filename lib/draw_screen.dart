@@ -10,7 +10,7 @@ import 'daily.dart';
 import 'drawing_controller.dart';
 import 'drawing_store.dart';
 import 'guide_painter.dart';
-import 'graphite.dart';
+import 'line_study.dart';
 import 'studio.dart';
 import 'guides.dart';
 import 'models.dart';
@@ -22,7 +22,7 @@ import 'speech_service.dart';
 import 'unlock.dart';
 import 'studio_style.dart';
 
-enum _Mode { graphite, paper, canvas }
+enum _Mode { study, paper, canvas }
 
 class DrawScreen extends StatefulWidget {
   const DrawScreen(
@@ -122,9 +122,9 @@ class _DrawScreenState extends State<DrawScreen> {
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             FilledButton.icon(
-                onPressed: () => Navigator.pop(ctx, _Mode.graphite),
+                onPressed: () => Navigator.pop(ctx, _Mode.study),
                 icon: const Icon(Icons.draw_outlined),
-                label: const Text('Graphite study · 4 stages')),
+                label: const Text('Drawing study · 4 stages')),
             const SizedBox(height: 12),
             Text('Line practice · ${g.steps.length} steps'),
             Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
@@ -140,11 +140,9 @@ class _DrawScreenState extends State<DrawScreen> {
       ),
     );
     if (mode == null || !mounted) return;
-    if (mode == _Mode.graphite) {
-      final finished = await Navigator.push<bool>(
-          context,
-          MaterialPageRoute(
-              builder: (_) => GraphiteStudy(g, allowTrace: false)));
+    if (mode == _Mode.study) {
+      final finished = await Navigator.push<bool>(context,
+          MaterialPageRoute(builder: (_) => LineStudy(g, allowTrace: false)));
       if (mounted && finished == true) await _finishLesson(g);
       return;
     }
@@ -542,7 +540,7 @@ class _DrawScreenState extends State<DrawScreen> {
                     AspectRatio(aspectRatio: 1, child: StudyArt(g)),
                     const SizedBox(height: 16),
                     const Text(
-                        'Use this sketch as a reference, or follow the four stages of the graphite study.',
+                        'Use this sketch as a reference, or follow the four stages of the drawing study.',
                         style: TextStyle(
                             height: 1.4, color: studioInk, fontSize: 16)),
                     const SizedBox(height: 18),

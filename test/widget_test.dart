@@ -6,7 +6,7 @@ import 'package:doodle_time/daily.dart';
 import 'package:doodle_time/drawing_controller.dart';
 import 'package:doodle_time/drawing_store.dart';
 import 'package:doodle_time/guides.dart';
-import 'package:doodle_time/graphite.dart';
+import 'package:doodle_time/line_study.dart';
 import 'package:doodle_time/main.dart';
 import 'package:doodle_time/models.dart';
 import 'package:doodle_time/pages.dart';
@@ -46,8 +46,8 @@ Future<void> openSketchbook(WidgetTester tester, Widget app) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadColoringPages);
-  test('36 coloring pages use separate backgrounds and interiors', () {
-    expect(coloringPages, hasLength(36));
+  test('45 coloring pages use separate backgrounds and interiors', () {
+    expect(coloringPages, hasLength(45));
     for (final page in coloringPages) {
       expect(page.regions.length, greaterThan(1), reason: page.name);
       expect(page.tile, isNotNull);
@@ -82,7 +82,7 @@ void main() {
     await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.byTooltip('Pictures'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Color a picture · 36'));
+    await tester.tap(find.text('Color a picture · 45'));
     // Let the decoded sheet futures finish in the real async zone.
     Future<void> settleSheets() async {
       await tester.pump();
@@ -124,23 +124,27 @@ void main() {
     expect(find.text('Drawing library'), findsOneWidget);
     await tester.tap(find.text('Sphere'));
     await tester.pumpAndSettle();
-    await tester.tap(find.textContaining('Graphite study'));
+    await tester.tap(find.textContaining('Drawing study'));
     await tester.pumpAndSettle();
     expect(find.text('STEP 1 OF 4'), findsOneWidget);
   });
 
-  testWidgets('every drawing has four graphite illustrations and a check',
+  testWidgets('every line study shows the full guide in four stages',
       (tester) async {
     for (final g in drawingGuides) {
-      if (!pencilCourse.contains(g)) {
-        expect(graphiteLessons[g.name], hasLength(5), reason: g.name);
-      }
+      final stages = lineGuide(g).steps;
+      expect(stages, hasLength(4), reason: g.name);
+      expect(stages.expand((s) => s.shapes),
+          orderedEquals(g.steps.expand((s) => s.shapes)));
+      expect(
+          stages.every((s) => s.text.isNotEmpty && s.shapes.isNotEmpty), isTrue,
+          reason: g.name);
       await tester.pumpWidget(MaterialApp(
           home: Row(children: [
         for (int i = 0; i < 4; i++) Expanded(child: StudyArt(g, stage: i))
       ])));
-      await tester.pumpAndSettle();
-      expect(find.byType(Image), findsNWidgets(4));
+      expect(find.byType(StudyArt), findsNWidgets(4));
+      expect(find.byType(Image), findsNothing);
     }
   });
   testWidgets('all paths list drawings and launch lessons from home',
@@ -170,7 +174,7 @@ void main() {
     expect(find.text('Start · Fish'), findsOneWidget);
   });
   for (final size in const [Size(390, 844), Size(1200, 800)]) {
-    testWidgets('graphite course advances and restores progress on $size',
+    testWidgets('line drawing course advances and restores progress on $size',
         (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;

@@ -22,8 +22,6 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/stages.png
-    - assets/graphite/
     - assets/coloring/
     - assets/sounds/
     # Emoji font for the web build only (loaded in main.dart). Android/iOS use the system emoji.

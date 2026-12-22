@@ -22,12 +22,12 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
-All 30 drawings have four illustrated graphite stages with zoom, optional narration and a final self-check. The paths are Pencil Studio (5), Nature (6), Things (8) and Animals (11). Choose Trace to practice with a simplified line guide on the canvas. Sketchbook and the paths share progress.
+All 30 drawings have four illustrated line drawing stages with zoom, optional narration and a final self-check. The paths are Pencil Studio (5), Nature (6), Things (8) and Animals (11). Choose Trace to practice with a simplified line guide on the canvas. Sketchbook and the paths share progress.
 
 - Draw with finger/mouse: a fine pencil and 3 brush sizes, 5 graphite tones, 10 colors, rainbow brush
 - Eraser (erases strokes only, never the coloring page)
 - Stamps (emoji) - tap to place
-- 36 graphite coloring pictures with tap-to-fill areas from Home or Sketchbook → Pictures → Color a picture
+- 45 outline coloring pictures with tap-to-fill areas from Home or Sketchbook → Pictures → Color a picture
 - Learn to draw with 30 animated lessons in four tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
 - Pencil Studio introduces shadow (Sphere), contour (Pear), depth (Peaks), texture (Eye), and symmetry (Fox). The home card suggests the first unfinished study. Each study ends with a question to help learners check their work.
 - Read-aloud: a speaker button reads each lesson step (flutter_tts; also auto-reads when Sounds and voice is on)
@@ -43,7 +43,7 @@ All 30 drawings have four illustrated graphite stages with zoom, optional narrat
 - `lib/models.dart` - tools and undoable ops (stroke, stamp, fill) with JSON
 - `lib/drawing_controller.dart` - state, history, pointer logic, save/restore
 - `lib/drawing_store.dart` - storage interface + shared_preferences impl
-- `lib/pages.dart` - graphite sheets, tap regions and legacy pages for saved drawings
+- `lib/pages.dart` - outline sheets, tap regions and legacy pages for saved drawings
 - `lib/daily.dart` - pick today's lesson by date, day keys, streak
 - `lib/guides.dart`, `lib/pencil_course.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
 - `lib/board_painter.dart` - CustomPainter (paper, fills, strokes layer, outlines)
@@ -63,7 +63,9 @@ instruction and the shapes added in that step (100x100 space; use `_dot` for fil
 Append a numbered 1254 × 1254 PNG to `assets/coloring/` with nine pictures in
 a 3 × 3 grid. Append nine unique names in row order to `tool/color_regions.py`.
 With NumPy and opencv-python-headless installed, run
-`python3 tool/color_regions.py` from the project root to regenerate `regions.json`.
+`python3 tool/color_regions.py` from the project root to regenerate `regions.json` and `bounds.json`.
+For off-center subjects, set the source rectangle in `boxes` so the gallery,
+canvas and fill map all use the same crop.
 Inspect the filled montage from `test/render_art_test.dart` for open outlines.
 Keep existing page names and region indices stable because saved drawings use both.
 
