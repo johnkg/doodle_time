@@ -9,6 +9,8 @@ import 'daily.dart';
 import 'drawing_controller.dart';
 import 'drawing_store.dart';
 import 'guide_painter.dart';
+import 'graphite.dart';
+import 'studio.dart';
 import 'guides.dart';
 import 'models.dart';
 import 'pages.dart';
@@ -17,9 +19,14 @@ import 'save_png_stub.dart' if (dart.library.js_interop) 'save_png_web.dart';
 import 'sound_service.dart';
 import 'speech_service.dart';
 import 'unlock.dart';
+import 'studio_style.dart';
+
+enum _Mode { graphite, paper, canvas }
 
 class DrawScreen extends StatefulWidget {
-  const DrawScreen({super.key, this.store, this.progressStore, this.now});
+  const DrawScreen(
+      {super.key, this.store, this.progressStore, this.now, this.initialGuide});
+  final DrawingGuide? initialGuide;
 
   /// Clock, injectable for tests. Null = real time.
   final DateTime Function()? now;
@@ -35,7 +42,10 @@ class DrawScreen extends StatefulWidget {
 }
 
 class _DrawScreenState extends State<DrawScreen> {
-  late final DrawingController c = DrawingController(store: widget.store);
+  late final DrawingController c = DrawingController(store: widget.store)
+    ..color = kPalette.last
+    ..brushSize = 2;
+  bool _colors = false;
   final SoundService sound = SoundService();
   final SpeechService speech = SpeechService();
   final GlobalKey _boardKey = GlobalKey();
@@ -68,13 +78,15 @@ class _DrawScreenState extends State<DrawScreen> {
     return true;
   }
 
-  Future<void> _startGuide(DrawingGuide g, {bool paper = false}) async {
+  Future<void> _startGuide(DrawingGuide g,
+      {bool paper = false, bool trace = false}) async {
     if (!paper && !await _prepareCanvas()) return;
     if (!mounted) return;
     _hasLessonCanvas = !paper;
     setState(() {
       _guide = g;
-      _trace = false;
+      _colors = false;
+      _trace = trace;
       _step = 0;
       _paper = paper;
     });
@@ -83,7 +95,7 @@ class _DrawScreenState extends State<DrawScreen> {
 
   /// Asks where the child wants to draw, then starts the lesson.
   Future<void> _chooseMode(DrawingGuide g) async {
-    final paper = await showDialog<bool>(
+    final mode = await showDialog<_Mode>(
       context: context,
       builder: (ctx) => AlertDialog(
         scrollable: true,
@@ -92,7 +104,7 @@ class _DrawScreenState extends State<DrawScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _finishedArt(g, 148),
+            _finishedArt(g, 120),
             Text(
                 studioSkills[g.name] ??
                     [
@@ -101,40 +113,47 @@ class _DrawScreenState extends State<DrawScreen> {
                       'Fine details'
                     ][g.level - 1],
                 style: Theme.of(context).textTheme.titleMedium),
-            Text('Level ${g.level}   ·   ${g.steps.length} steps'),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 72)),
-                onPressed: () => Navigator.pop(ctx, true),
-                child:
-                    const Text('📄 On paper', style: TextStyle(fontSize: 24)),
-              ),
-            ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.tonal(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 72)),
-                onPressed: () => Navigator.pop(ctx, false),
-                child:
-                    const Text('✏️ In the app', style: TextStyle(fontSize: 24)),
-              ),
-            ),
+            FilledButton.icon(
+                onPressed: () => Navigator.pop(ctx, _Mode.graphite),
+                icon: const Icon(Icons.draw_outlined),
+                label: const Text('Graphite study · 4 stages')),
+            const SizedBox(height: 12),
+            Text('Line practice · ${g.steps.length} steps'),
+            Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, _Mode.paper),
+                  child: const Text('On paper')),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, _Mode.canvas),
+                  child: const Text('In the app')),
+            ]),
           ],
         ),
       ),
     );
-    if (paper == null || !mounted) return;
-    await _startGuide(g, paper: paper);
+    if (mode == null || !mounted) return;
+    if (mode == _Mode.graphite) {
+      final finished = await Navigator.push<bool>(
+          context,
+          MaterialPageRoute(
+              builder: (_) => GraphiteStudy(g, allowTrace: false)));
+      if (mounted && finished == true) await _finishLesson(g);
+      return;
+    }
+    await _startGuide(g, paper: mode == _Mode.paper);
   }
 
   @override
   void initState() {
     super.initState();
-    c.restore();
-    _loadProgress();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    await Future.wait([c.restore(), _loadProgress()]);
+    final guide = widget.initialGuide;
+    if (mounted && guide != null) await _startGuide(guide, trace: true);
   }
 
   Future<void> _loadProgress() async {
@@ -169,7 +188,7 @@ class _DrawScreenState extends State<DrawScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF3D6),
+      backgroundColor: studioPaper,
       body: SafeArea(
         child: ListenableBuilder(
           listenable: c,
@@ -179,15 +198,14 @@ class _DrawScreenState extends State<DrawScreen> {
               // Wide landscape: lesson goes in a column beside the canvas.
               final wide =
                   screen.width >= 900 && screen.width >= screen.height * 1.2;
-              final sideLesson = _guide != null && wide;
+              final sideLesson = wide && (_guide != null || c.page == null);
               if (_guide != null && _paper) return _paperLesson(screen, wide);
               return Column(
                 children: [
                   _topBar(),
                   if (_guide != null && !wide)
                     _guidePanel(screen)
-                  else if (_guide == null && _showDaily) ...[
-                    if (screen.height >= 600) _studioCard(),
+                  else if (!wide && _showDaily) ...[
                     _dailyBanner(),
                   ],
                   Expanded(
@@ -197,7 +215,9 @@ class _DrawScreenState extends State<DrawScreen> {
                               SizedBox(
                                 width:
                                     (screen.width * 0.27).clamp(280.0, 360.0),
-                                child: _guideSidePanel(),
+                                child: _guide == null
+                                    ? _dailyBanner(side: true)
+                                    : _guideSidePanel(),
                               ),
                               Expanded(child: _canvas()),
                             ],
@@ -217,60 +237,45 @@ class _DrawScreenState extends State<DrawScreen> {
   // ---- top bar ------------------------------------------------------------
 
   Widget _topBar() {
+    final compact = MediaQuery.sizeOf(context).width < 660;
+    Widget action(String label, IconData icon, VoidCallback? onTap) => compact
+        ? IconButton(
+            constraints: const BoxConstraints.tightFor(width: 42, height: 48),
+            style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            tooltip: label,
+            icon: Icon(icon),
+            onPressed: onTap)
+        : Tooltip(
+            message: label,
+            child: TextButton.icon(
+                onPressed: onTap, icon: Icon(icon), label: Text(label)));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
-      child: Row(
-        children: [
+        padding:
+            EdgeInsets.symmetric(horizontal: compact ? 4 : 16, vertical: 6),
+        child: Row(children: [
           IconButton(
-              tooltip: "Learning path",
-              icon: const Icon(Icons.home_outlined),
+              tooltip: 'Learning path',
+              icon: const Icon(Icons.arrow_back_rounded, color: studioInk),
               onPressed: () => Navigator.pop(context)),
           Expanded(
-            child: _ActionButton(
-              icon: Icons.photo_library,
-              label: 'Pictures',
-              onTap: _pickPage,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _ActionButton(
-              icon: Icons.undo,
-              label: 'Undo',
-              onTap: c.canUndo ? c.undo : null,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _ActionButton(
-              icon: Icons.redo,
-              label: 'Redo',
-              onTap: c.canRedo ? c.redo : null,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _ActionButton(
-              icon: Icons.delete_outline,
-              label: 'Clear',
-              onTap: c.canUndo
+              child: Text('Sketchbook',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: studioTitle.copyWith(fontSize: compact ? 18 : 22))),
+          action('Pictures', Icons.auto_stories_outlined, _pickPage),
+          action('Undo', Icons.undo_rounded, c.canUndo ? c.undo : null),
+          action('Redo', Icons.redo_rounded, c.canRedo ? c.redo : null),
+          action(
+              'Clear',
+              Icons.delete_outline,
+              c.canUndo
                   ? () async {
                       if (await _confirmClear() && mounted) c.clear();
                     }
-                  : null,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: _ActionButton(
-              icon: Icons.lock_outline,
-              label: 'Grown-ups',
-              onTap: _grownUps,
-            ),
-          ),
-        ],
-      ),
-    );
+                  : null),
+          action('Grown-ups', Icons.lock_outline, _grownUps),
+        ]));
   }
 
   Future<void> _grownUps() async {
@@ -373,6 +378,7 @@ class _DrawScreenState extends State<DrawScreen> {
 
   void _pickPage() {
     showModalBottomSheet<void>(
+      backgroundColor: studioPaper,
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -382,20 +388,27 @@ class _DrawScreenState extends State<DrawScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                '✏️ Learn to draw · ⭐ ${drawingGuides.where((g) => _done.contains(g.name)).length}/${drawingGuides.length}',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-              ),
+              Row(children: [
+                const Expanded(
+                    child: Text('Drawing library', style: studioTitle)),
+                Text(
+                    '${drawingGuides.where((g) => _done.contains(g.name)).length} / ${drawingGuides.length}',
+                    style: studioLabel),
+                IconButton(
+                    tooltip: 'Close library',
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close))
+              ]),
               for (final track in lessonTracks) ...[
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '${track.emoji} ${track.name}   ${track.guides.where((g) => _done.contains(g.name)).length}/${track.guides.length}',
+                    '${track.name}   ${track.guides.where((g) => _done.contains(g.name)).length}/${track.guides.length}',
                     style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Colors.black54,
+                      color: studioInk,
                     ),
                   ),
                 ),
@@ -416,10 +429,7 @@ class _DrawScreenState extends State<DrawScreen> {
                       for (int i = 0; i < track.guides.length; i++) ...[
                         if (i > 0)
                           Container(
-                            width: 18,
-                            height: 4,
-                            margin: const EdgeInsets.only(top: 42),
-                            color: Colors.black12,
+                            width: 8,
                           ),
                         _LessonNode(
                           guide: track.guides[i],
@@ -441,7 +451,7 @@ class _DrawScreenState extends State<DrawScreen> {
               ],
               const SizedBox(height: 20),
               const Text(
-                '🎨 Color a picture',
+                'Color a picture',
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
@@ -451,7 +461,7 @@ class _DrawScreenState extends State<DrawScreen> {
                 alignment: WrapAlignment.center,
                 children: [
                   _PageChoice(
-                    emoji: '📄',
+                    page: null,
                     label: 'Blank',
                     onTap: () {
                       c.setPage(null);
@@ -461,10 +471,11 @@ class _DrawScreenState extends State<DrawScreen> {
                   ),
                   for (final p in coloringPages)
                     _PageChoice(
-                      emoji: p.emoji,
+                      page: p,
                       label: p.name,
                       onTap: () {
                         c.setPage(p);
+                        _colors = true;
                         setState(() => _guide = null);
                         Navigator.pop(ctx);
                       },
@@ -482,125 +493,64 @@ class _DrawScreenState extends State<DrawScreen> {
 
   Widget _finishedArt(DrawingGuide g, double side) => SizedBox.square(
         dimension: side,
-        child: CustomPaint(painter: GuidePreviewPainter(g, g.steps.length - 1)),
+        child: StudyArt(g),
       );
 
-  Widget _studioCard() {
-    final count = pencilCourse.where((g) => _done.contains(g.name)).length;
-    final lesson = pencilCourse.firstWhere((g) => !_done.contains(g.name),
-        orElse: () => pencilCourse.last);
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      color: const Color(0xff173e42),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _chooseMode(lesson),
-        child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(children: [
-              Container(
-                  decoration: BoxDecoration(
-                      color: const Color(0xfffffaf0),
-                      borderRadius: BorderRadius.circular(12)),
-                  child: _finishedArt(lesson, 72)),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text('PENCIL STUDIO   $count/${pencilCourse.length}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Color(0xffa7e5d5),
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1,
-                            fontSize: 12)),
-                    Text(
-                        count == pencilCourse.length
-                            ? 'Practice again'
-                            : 'Draw ${lesson.name}',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold)),
-                    Text(studioSkills[lesson.name]!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white)),
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                        value: count / pencilCourse.length,
-                        color: const Color(0xffffca6c),
-                        backgroundColor: Colors.white24),
-                  ])),
-              const Icon(Icons.chevron_right, color: Colors.white, size: 32),
-            ])),
-      ),
-    );
-  }
-
-  Widget _dailyBanner() {
+  Widget _dailyBanner({bool side = false}) {
     final today = _today;
     final g = dailyGuide(today);
     final doneToday = _done.contains(dayKey(today));
     final streak = dailyStreak(_done, today);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
-      child: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: const Color(0xFFEDE7F6),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.deepPurple, width: 2),
-        ),
-        child: Row(
-          children: [
-            _finishedArt(g, 54),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    doneToday ? '⭐ Done today!' : "🌟 Today's drawing",
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black54,
-                    ),
-                  ),
-                  Text(
-                    // "an Octopus", "a Dog"
-                    'Draw ${'AEIOU'.contains(g.name[0]) ? 'an' : 'a'} ${g.name}',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  if (streak >= 2)
-                    Text(
-                      '🔥 $streak days in a row',
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(88, 52)),
-              onPressed: () => _chooseMode(g),
-              child: Text(
-                doneToday ? 'Again' : 'Start ▶',
-                style: const TextStyle(fontSize: 18),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    final start = FilledButton.icon(
+        style: FilledButton.styleFrom(
+            backgroundColor: studioAccent, minimumSize: const Size(0, 44)),
+        onPressed: () => _chooseMode(g),
+        icon: const Icon(Icons.play_arrow_rounded),
+        label: Text(doneToday ? 'Again' : 'Start'));
+    final heading = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(doneToday ? 'Done today!' : "Today's drawing",
+              style: studioLabel.copyWith(letterSpacing: 0.5)),
+          const SizedBox(height: 4),
+          Text('Draw ${'AEIOU'.contains(g.name[0]) ? 'an' : 'a'} ${g.name}',
+              style: studioTitle.copyWith(fontSize: side ? 24 : 18)),
+          if (streak >= 2)
+            Text('$streak days in a row',
+                style: const TextStyle(color: studioAccent)),
+        ]);
+    return Container(
+        margin: EdgeInsets.fromLTRB(12, 6, side ? 0 : 12, side ? 6 : 0),
+        padding: EdgeInsets.all(side ? 20 : 12),
+        decoration: _guideBox,
+        child: side
+            ? SingleChildScrollView(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                    heading,
+                    const SizedBox(height: 16),
+                    AspectRatio(aspectRatio: 1, child: StudyArt(g)),
+                    const SizedBox(height: 16),
+                    const Text(
+                        'Use this sketch as a reference, or follow the four stages of the graphite study.',
+                        style: TextStyle(
+                            height: 1.4, color: studioInk, fontSize: 16)),
+                    const SizedBox(height: 18),
+                    start,
+                    const SizedBox(height: 12),
+                    TextButton.icon(
+                        onPressed: _pickPage,
+                        icon: const Icon(Icons.grid_view_rounded),
+                        label: const Text('Browse drawings')),
+                  ]))
+            : Row(children: [
+                _finishedArt(g, 64),
+                const SizedBox(width: 10),
+                Expanded(child: heading),
+                start
+              ]));
   }
 
   // ---- step-by-step guide ---------------------------------------------------
@@ -610,9 +560,9 @@ class _DrawScreenState extends State<DrawScreen> {
         onTap: () => _showBigPicture(g),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFDF7),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.black12, width: 2),
+            border: Border.all(color: const Color(0xffdae5e3), width: 1),
           ),
           child: TweenAnimationBuilder<double>(
             key: ValueKey((g.name, _step, _replay)),
@@ -635,13 +585,13 @@ class _DrawScreenState extends State<DrawScreen> {
       children: [
         Expanded(
           child: Text(
-            '${g.emoji} ${g.name} · step ${_step + 1} of ${g.steps.length}',
+            '${g.name} · step ${_step + 1} of ${g.steps.length}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.bold,
-              color: Colors.black54,
+              color: studioInk,
             ),
           ),
         ),
@@ -678,8 +628,8 @@ class _DrawScreenState extends State<DrawScreen> {
   }
 
   Widget _guideText(DrawingGuide g, double fontSize) => Text(
-        g.steps[_step].text,
-        style: TextStyle(fontSize: fontSize, fontWeight: FontWeight.bold),
+        SpeechService.speakable(g.steps[_step].text),
+        style: TextStyle(fontSize: fontSize, color: studioInk, height: 1.3),
       );
 
   /// Back and Next (or Done) buttons.
@@ -710,7 +660,7 @@ class _DrawScreenState extends State<DrawScreen> {
                   setState(() => _step--);
                   _speakStep();
                 },
-                child: const Text('⬅️ Back', style: TextStyle(fontSize: 18)),
+                child: const Text('Back', style: TextStyle(fontSize: 18)),
               ),
             ),
             const SizedBox(width: 8),
@@ -720,7 +670,7 @@ class _DrawScreenState extends State<DrawScreen> {
               style: FilledButton.styleFrom(
                   padding: EdgeInsets.zero, minimumSize: const Size(0, 48)),
               onPressed: _nextStep,
-              child: Text(isLast ? 'Done 🎉' : 'Next ➡️',
+              child: Text(isLast ? 'Done' : 'Next',
                   style: const TextStyle(fontSize: 18)),
             ),
           ),
@@ -732,7 +682,7 @@ class _DrawScreenState extends State<DrawScreen> {
   BoxDecoration get _guideBox => BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.black12, width: 2),
+        border: Border.all(color: const Color(0xffdae5e3), width: 1),
       );
 
   /// Lesson panel above the canvas (phones and portrait). The picture is sized
@@ -836,8 +786,8 @@ class _DrawScreenState extends State<DrawScreen> {
               if (_step == 0)
                 const Padding(
                   padding: EdgeInsets.only(bottom: 4),
-                  child: Text('📄 Get a pencil and a paper',
-                      style: TextStyle(fontSize: 18, color: Colors.deepPurple)),
+                  child: Text('Get a pencil and a paper',
+                      style: TextStyle(fontSize: 18, color: studioAccent)),
                 ),
               _guideText(g, 24),
               const SizedBox(height: 8),
@@ -869,7 +819,7 @@ class _DrawScreenState extends State<DrawScreen> {
     showDialog<void>(
       context: context,
       builder: (context) => Dialog(
-        backgroundColor: const Color(0xFFFFFDF7),
+        backgroundColor: Colors.white,
         child: GestureDetector(
           onTap: () => Navigator.of(context).pop(),
           child: AspectRatio(
@@ -994,7 +944,7 @@ class _DrawScreenState extends State<DrawScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.black12, width: 3),
+          border: Border.all(color: const Color(0xffdae5e3)),
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(21),
@@ -1055,10 +1005,11 @@ class _DrawScreenState extends State<DrawScreen> {
   Widget _bottomPanel() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.all(Radius.circular(24)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1068,31 +1019,31 @@ class _DrawScreenState extends State<DrawScreen> {
             child: Row(
               children: [
                 _ToolButton(
-                  emoji: '🖌️',
-                  label: 'Draw',
+                  icon: Icons.edit_outlined,
+                  label: 'Pencil',
                   selected: c.tool == Tool.brush,
                   onTap: () => c.setTool(Tool.brush),
                 ),
                 _ToolButton(
-                  emoji: '🧽',
+                  icon: Icons.auto_fix_normal_outlined,
                   label: 'Erase',
                   selected: c.tool == Tool.eraser,
                   onTap: () => c.setTool(Tool.eraser),
                 ),
                 _ToolButton(
-                  emoji: c.stamp,
+                  icon: Icons.emoji_emotions_outlined,
                   label: 'Stamp',
                   selected: c.tool == Tool.stamp,
                   onTap: () => c.setTool(Tool.stamp),
                 ),
                 if (c.page != null)
                   _ToolButton(
-                    emoji: '🪣',
+                    icon: Icons.format_color_fill,
                     label: 'Fill',
                     selected: c.tool == Tool.fill,
                     onTap: () => c.setTool(Tool.fill),
                   ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 4),
                 for (final s in [2.0, ...kBrushSizes])
                   _SizeDot(
                     size: s,
@@ -1115,8 +1066,23 @@ class _DrawScreenState extends State<DrawScreen> {
   Widget _colorRow() {
     return Row(
       children: [
-        _RainbowDot(selected: c.rainbow, onTap: c.setRainbow),
-        for (final col in kPalette)
+        TextButton.icon(
+            onPressed: () {
+              setState(() => _colors = !_colors);
+              if (!_colors) c.setColor(kPalette.last);
+            },
+            icon: Icon(_colors ? Icons.edit_outlined : Icons.palette_outlined),
+            label: Text(_colors ? 'Graphite' : 'Colors')),
+        if (_colors) _RainbowDot(selected: c.rainbow, onTap: c.setRainbow),
+        for (final col in _colors
+            ? kPalette
+            : const [
+                Color(0xff212121),
+                Color(0xff45484c),
+                Color(0xff73777b),
+                Color(0xffa6acb0),
+                Color(0xffd3d7db)
+              ])
           _ColorDot(
             color: col,
             selected: !c.rainbow && c.color == col,
@@ -1142,110 +1108,43 @@ class _DrawScreenState extends State<DrawScreen> {
 
 // ---- small widgets ----------------------------------------------------------
 
-class _ActionButton extends StatelessWidget {
-  const _ActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Colors.black12, width: 2),
-    );
-    return Opacity(
-      opacity: onTap == null ? 0.4 : 1,
-      child: Material(
-        color: Colors.white,
-        shape: shape,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: SizedBox(
-            height: 56,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 28),
-                    const SizedBox(width: 6),
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ToolButton extends StatelessWidget {
-  const _ToolButton({
-    required this.emoji,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String emoji;
+  const _ToolButton(
+      {required this.icon,
+      required this.label,
+      required this.selected,
+      required this.onTap});
+  final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
-
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(
-        color: selected ? Colors.deepPurple : Colors.black12,
-        width: selected ? 4 : 2,
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: Material(
-        color: selected ? const Color(0xFFEDE7F6) : Colors.white,
-        shape: shape,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: SizedBox(
-            width: 72,
-            height: 72,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 28)),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    final color = selected ? Colors.white : studioInk;
+    return Semantics(
+        selected: selected,
+        button: true,
+        child: Material(
+            color: selected ? studioAccent : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+                onTap: onTap,
+                child: SizedBox(
+                    width: 60,
+                    height: 55,
+                    child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(icon, size: 22, color: color),
+                          FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(label,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: color,
+                                      fontWeight: FontWeight.w600))),
+                        ])))));
   }
 }
 
@@ -1266,15 +1165,15 @@ class _SizeDot extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        width: 56,
-        height: 56,
+        width: 40,
+        height: 40,
         alignment: Alignment.center,
         margin: const EdgeInsets.only(right: 4),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? Colors.deepPurple : Colors.transparent,
-            width: 4,
+            color: selected ? studioAccent : Colors.transparent,
+            width: 2,
           ),
         ),
         child: Container(
@@ -1307,15 +1206,15 @@ class _ColorDot extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        width: 52,
-        height: 52,
-        margin: const EdgeInsets.only(right: 8),
+        width: 38,
+        height: 38,
+        margin: const EdgeInsets.only(right: 6),
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
           border: Border.all(
-            color: selected ? Colors.black : Colors.black12,
-            width: selected ? 5 : 2,
+            color: selected ? studioInk : Colors.black12,
+            width: selected ? 3 : 1,
           ),
         ),
       ),
@@ -1335,9 +1234,9 @@ class _RainbowDot extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        width: 52,
-        height: 52,
-        margin: const EdgeInsets.only(right: 8),
+        width: 38,
+        height: 38,
+        margin: const EdgeInsets.only(right: 6),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           gradient: const SweepGradient(colors: [
@@ -1350,8 +1249,8 @@ class _RainbowDot extends StatelessWidget {
             Colors.red,
           ]),
           border: Border.all(
-            color: selected ? Colors.black : Colors.black12,
-            width: selected ? 5 : 2,
+            color: selected ? studioInk : Colors.black12,
+            width: selected ? 3 : 1,
           ),
         ),
       ),
@@ -1382,9 +1281,9 @@ class _StampChoice extends StatelessWidget {
         margin: const EdgeInsets.only(right: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: selected ? const Color(0xFFEDE7F6) : Colors.white,
+          color: selected ? const Color(0xffe2f3ee) : Colors.white,
           border: Border.all(
-            color: selected ? Colors.deepPurple : Colors.black12,
+            color: selected ? studioAccent : Colors.black12,
             width: selected ? 4 : 2,
           ),
         ),
@@ -1394,8 +1293,7 @@ class _StampChoice extends StatelessWidget {
   }
 }
 
-/// One lesson on a track: a round picture of the finished drawing. Locked
-/// lessons are faded with a lock; finished ones get a star.
+/// Lesson preview with the same artwork and progress as the learning path.
 class _LessonNode extends StatelessWidget {
   const _LessonNode({
     required this.guide,
@@ -1429,18 +1327,14 @@ class _LessonNode extends StatelessWidget {
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: done ? Colors.amber : Colors.black26,
-                        width: 4,
-                      ),
+                          color: done ? studioAccent : const Color(0xffdae5e3),
+                          width: done ? 2 : 1),
                     ),
                     child: Opacity(
-                      opacity: locked ? 0.62 : 1,
-                      child: CustomPaint(
-                        painter:
-                            GuidePreviewPainter(guide, guide.steps.length - 1),
-                      ),
+                      opacity: locked ? 0.78 : 1,
+                      child: StudyArt(guide),
                     ),
                   ),
                   if (locked)
@@ -1453,7 +1347,8 @@ class _LessonNode extends StatelessWidget {
                     const Positioned(
                       right: 0,
                       bottom: 0,
-                      child: Text('⭐', style: TextStyle(fontSize: 24)),
+                      child: Icon(Icons.check_circle,
+                          color: studioAccent, size: 22),
                     ),
                 ],
               ),
@@ -1478,12 +1373,12 @@ class _LessonNode extends StatelessWidget {
 
 class _PageChoice extends StatelessWidget {
   const _PageChoice({
-    required this.emoji,
+    required this.page,
     required this.label,
     required this.onTap,
   });
 
-  final String emoji;
+  final ColoringPage? page;
   final String label;
   final VoidCallback onTap;
 
@@ -1491,10 +1386,10 @@ class _PageChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Colors.black12, width: 2),
+      side: const BorderSide(color: Color(0xffdae5e3), width: 1),
     );
     return Material(
-      color: const Color(0xFFFFF3D6),
+      color: Colors.white,
       shape: shape,
       child: InkWell(
         customBorder: shape,
@@ -1513,7 +1408,11 @@ class _PageChoice extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(emoji, style: const TextStyle(fontSize: 44)),
+                        if (page == null)
+                          const Icon(Icons.note_add_outlined,
+                              size: 52, color: studioAccent)
+                        else
+                          _PagePreview(page!),
                         Text(
                           label,
                           maxLines: 1,
@@ -1533,4 +1432,28 @@ class _PageChoice extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PagePreview extends StatefulWidget {
+  const _PagePreview(this.page);
+  final ColoringPage page;
+  @override
+  State<_PagePreview> createState() => _PagePreviewState();
+}
+
+class _PagePreviewState extends State<_PagePreview> {
+  late final controller = DrawingController()..page = widget.page;
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+      dimension: 64,
+      child: FittedBox(
+          child: CustomPaint(
+              size: const Size.square(320),
+              painter: BoardPainter(controller))));
 }

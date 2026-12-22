@@ -23,7 +23,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/stages.png
-    - assets/studies.png
+    - assets/graphite/
     - assets/sounds/
     # Emoji font for the web build only (loaded in main.dart). Android/iOS use the system emoji.
     - path: assets/fonts/NotoColorEmoji.ttf
