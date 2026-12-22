@@ -8,7 +8,7 @@ import 'guides.dart';
 import 'speech_service.dart';
 import 'unlock.dart';
 
-import 'graphite.dart';
+import 'line_study.dart';
 import 'studio_style.dart';
 
 class Studio extends StatefulWidget {
@@ -141,7 +141,7 @@ class _StudioState extends State<Studio> {
     }
     final g = lessons[i];
     final finished = await Navigator.push<bool>(
-        context, MaterialPageRoute(builder: (_) => GraphiteStudy(g)));
+        context, MaterialPageRoute(builder: (_) => LineStudy(g)));
     if (!mounted || finished == null) return;
     if (!finished) {
       await sketch(g);
@@ -186,7 +186,7 @@ class _StudioState extends State<Studio> {
           Text(
               const [
                 'From simple shapes to a fox portrait. Grab a pencil, paper and an eraser.',
-                'From sunset reflections to snowy shadows, practice light and texture in pencil.',
+                'Draw the sun, trees and flowers using circles, curves and simple lines.',
                 'Build houses, trains and rockets from simple shapes. Try tracing the outlines on the canvas.',
                 'Start with a fish and work up to a lion. Practice wings, paws and fur one step at a time.'
               ][selected],
@@ -414,48 +414,15 @@ class _StudioState extends State<Studio> {
   }
 }
 
-const _instructions = [
-  [
-    'Draw a faint cross. Mark four equal distances from the center, then sweep a circle through the marks.',
-    'Erase the cross. Save a patch of white at the upper left. Sketch a flat shadow to the right.',
-    'Use the side of your pencil. Build up thin layers around the lower right curve.',
-    'Darken the spot where the ball touches the ground. Soften the far edge of the shadow.',
-  ],
-  [
-    'Balance a small circle above a bigger oval. Lean the top slightly to the right.',
-    'Join the shapes with flowing curves. Erase the circles and add a bent stem and pointed leaf.',
-    'Shade down the right side. Follow the curve of the pear and leave the left side bright.',
-    'Press harder under the stem and at the base. Add fine leaf veins and a scattering of tiny dots.',
-  ],
-  [
-    'Draw a low, flat shoreline. Overlap three triangles and mark a small bank on the right.',
-    'Break the slopes into jagged edges. Add tiny distant trees and taller pines near the bank.',
-    'Shade one side of each peak. Use short horizontal strokes to reflect the trees in the water.',
-    'Deepen the trees nearest you. Keep the snowy ridges white and add dark gaps between the rocks.',
-  ],
-  [
-    'Sketch an oval with a cross through it. Draw a circle at the center for the iris.',
-    'Shape the lids into an almond. Let the top lid cover part of the iris. Add a round pupil.',
-    'Keep two white highlights. Darken the pupil and flick short lines outward through the iris.',
-    'Shade just below the upper lid. Draw lashes in small groups, lifting your pencil at each tip.',
-  ],
-  [
-    'Split a circle down the middle. Add two tall ears, matching eye guides and a small muzzle circle.',
-    'Use short tufts to shape the cheeks. Line up the eyes and center the nose above the chin.',
-    'Shade inside the ears and around the eyes. Stroke away from the nose, leaving the cheeks pale.',
-    'Deepen the pupils and nose, keeping tiny spots of light. Sweep fine whiskers out to each side.',
-  ],
-];
-
-class GraphiteStudy extends StatefulWidget {
-  const GraphiteStudy(this.guide, {super.key, this.allowTrace = true});
+class LineStudy extends StatefulWidget {
+  const LineStudy(this.guide, {super.key, this.allowTrace = true});
   final bool allowTrace;
   final DrawingGuide guide;
   @override
-  State<GraphiteStudy> createState() => _GraphiteStudyState();
+  State<LineStudy> createState() => _LineStudyState();
 }
 
-class _GraphiteStudyState extends State<GraphiteStudy> {
+class _LineStudyState extends State<LineStudy> {
   int step = 0;
   final voice = SpeechService();
   @override
@@ -472,8 +439,7 @@ class _GraphiteStudyState extends State<GraphiteStudy> {
   @override
   Widget build(BuildContext context) {
     final g = widget.guide;
-    final lesson = graphiteLessons[g.name];
-    final text = lesson?[step] ?? _instructions[pencilCourse.indexOf(g)][step];
+    final text = lineGuide(g).steps[step].text;
     final wide = MediaQuery.sizeOf(context).width >= 800;
     final art = InteractiveViewer(
         key: ValueKey(step),
@@ -505,8 +471,8 @@ class _GraphiteStudyState extends State<GraphiteStudy> {
                   const [
                     'Build the shape',
                     'Refine the outline',
-                    'Add shadows',
-                    'Finish the details'
+                    'Add details',
+                    'Finish the drawing'
                   ][step],
                   style: studioTitle),
               const SizedBox(height: 10),
@@ -516,7 +482,9 @@ class _GraphiteStudyState extends State<GraphiteStudy> {
               if (step == 3)
                 Padding(
                     padding: const EdgeInsets.only(top: 12),
-                    child: Text(lesson?.last ?? studioChecks[g.name]!,
+                    child: Text(
+                        studioChecks[g.name] ??
+                            'Compare your drawing with the example. Did you include all the details?',
                         style: const TextStyle(
                             color: studioAccent, fontWeight: FontWeight.bold))),
               const SizedBox(height: 18),

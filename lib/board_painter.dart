@@ -65,13 +65,16 @@ class BoardPainter extends CustomPainter {
 
     if (page?.tile != null) {
       if (sheet != null) {
+        final tile = page!.tile!;
+        final scale = size.shortestSide / tile.side;
+        final offset =
+            rect.center - Offset(size.shortestSide, size.shortestSide) / 2;
         canvas.drawImageRect(
             sheet!,
-            page!.tile!.source,
-            Rect.fromCenter(
-                center: rect.center,
-                width: size.shortestSide,
-                height: size.shortestSide),
+            tile.source,
+            Rect.fromPoints(tile.placement.topLeft * scale,
+                    tile.placement.bottomRight * scale)
+                .shift(offset),
             Paint()
               ..filterQuality = FilterQuality.medium
               ..blendMode = BlendMode.multiply);

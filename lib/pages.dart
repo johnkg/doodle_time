@@ -1050,11 +1050,25 @@ final List<ColoringPage> legacyPages = [
 
 /// The same source rectangle is used for previews, painting and export.
 class ColoringTile {
-  const ColoringTile(this.index);
+  ColoringTile(this.index, List<int>? bounds)
+      : source = bounds == null
+            ? Rect.fromLTWH(index % 3 * 418.0, index ~/ 3 % 3 * 418.0, 418, 418)
+            : Rect.fromLTRB(bounds[0].toDouble(), bounds[1].toDouble(),
+                bounds[2].toDouble(), bounds[3].toDouble()),
+        side = bounds?.last.toDouble() ?? 418;
+
   final int index;
+  final Rect source;
+  final double side;
   String get asset => 'assets/coloring/${index ~/ 9 + 1}.png';
-  Rect get source =>
-      Rect.fromLTWH(index % 3 * 418.0, index ~/ 3 % 3 * 418.0, 418, 418);
+
+  /// Match the centered white margins used when building the fill regions.
+  Rect get placement => Rect.fromLTWH(
+      ((side - source.width) / 2).floorToDouble(),
+      ((side - source.height) / 2).floorToDouble(),
+      source.width,
+      source.height);
+
   static final _images = <String, Future<ui.Image>>{};
   Future<ui.Image> load() => _images.putIfAbsent(asset, () async {
     final bytes = await rootBundle.load(asset);
@@ -1075,8 +1089,13 @@ Future<void> loadColoringPages() async {
   final data =
       jsonDecode(await rootBundle.loadString('assets/coloring/regions.json'))
           as Map<String, dynamic>;
+  final bounds =
+      jsonDecode(await rootBundle.loadString('assets/coloring/bounds.json'))
+          as Map<String, dynamic>;
   final pages = <ColoringPage>[];
   for (final entry in data.entries) {
+    final tile = ColoringTile(pages.length, (bounds[entry.key] as List?)?.cast<int>());
+    final extent = tile.side - 1;
     final regions = <Region>[];
     for (final rings in entry.value as List) {
       final path = Path()..fillType = PathFillType.evenOdd;
@@ -1084,13 +1103,13 @@ Future<void> loadColoringPages() async {
         final coords = (ring as List).cast<int>();
         path.addPolygon([
           for (int i = 0; i < coords.length; i += 2)
-            Offset(coords[i] * 100 / 417, coords[i + 1] * 100 / 417),
+            Offset(coords[i] * 100 / extent, coords[i + 1] * 100 / extent),
         ], true);
       }
       regions.add(Region(path));
     }
     pages.add(
-      ColoringPage(entry.key, '', regions, tile: ColoringTile(pages.length)),
+      ColoringPage(entry.key, '', regions, tile: tile),
     );
   }
   coloringPages = List.unmodifiable(pages);

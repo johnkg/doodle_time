@@ -37,13 +37,19 @@ class ColoringPreview extends StatelessWidget {
       tile: tile,
       builder: (image) => FittedBox(
           child: SizedBox.square(
-              dimension: 418,
+              dimension: tile.side,
               child: Stack(children: [
-                Positioned(
-                    left: -tile.source.left,
-                    top: -tile.source.top,
-                    child: RawImage(
-                        image: image, filterQuality: FilterQuality.medium))
+                Positioned.fromRect(
+                    rect: tile.placement,
+                    child: ClipRect(
+                        child: Stack(children: [
+                      Positioned(
+                          left: -tile.source.left,
+                          top: -tile.source.top,
+                          child: RawImage(
+                              image: image,
+                              filterQuality: FilterQuality.medium))
+                    ])))
               ]))));
 }
 

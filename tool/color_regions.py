@@ -13,16 +13,21 @@ names = [
     'Snowman','Ice cream','Turtle','Pear','Fox','Sun','Moon','Tree','Mushroom',
     'Apple','Train','Robot','Bird','Octopus','Penguin','Bunny','Dog','Giraffe',
     'Lion','Dolphin','Balloon','Elephant','Owl','Cake','Castle','Seahorse','Rose',
+    'Whale','Strawberry','Kite','Bee','Shell','Dinosaur','Jellyfish','Tulip','Snail',
 ]
 
 def regions(gray, name):
     # A little clearance bridges breaks in contours and ignores faint hatching.
     radius = 2
-    cutoff = {'Fox': 210, 'Octopus': 202, 'Giraffe': 192, 'Dog': 184, 'Bunny': 204}.get(name,160)
+    cutoff = {'Fox': 210, 'Octopus': 202, 'Giraffe': 192, 'Dog': 184, 'Bunny': 204, 'Snail': 100, 'Shell': 110}.get(name,160)
     ink = (gray < cutoff).astype('uint8')
+    if name == "Bee":
+        # Keep the head selectable despite the dense texture around the eye.
+        ink[168:238, 294:342] = gray[168:238, 294:342] < 100
     blocked = cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*radius+1,)*2))
     # Close open ends in the hit map only. Coordinates are local to a tile.
     seams = {
+        'Tulip': [[(174,448),(215,448)]],
         'Tree': [[(72,378),(196,384),(322,378)]],
         'Fish': [[(178,171),(174,199),(179,219)]],
         'Giraffe': [[(196,390),(350,390)]],
@@ -54,6 +59,16 @@ def regions(gray, name):
     print(name,len(result),counts[0],min(counts),owner[209,209])
     return result
 
+# Individual crop boxes keep the tips of tails and petals inside each tile.
+# Pad the tap map to a square without stretching the original art.
+boxes = {
+    'Whale': (0, 0, 422, 420), 'Strawberry': (422, 0, 820, 420),
+    'Kite': (822, 0, 1254, 430), 'Bee': (0, 420, 416, 814),
+    'Shell': (416, 420, 814, 814), 'Dinosaur': (814, 430, 1254, 814),
+    'Jellyfish': (0, 814, 396, 1254), 'Tulip': (396, 814, 792, 1254),
+    'Snail': (792, 814, 1254, 1254),
+}
+bounds={}
 output={}
 assert len(names) % 9 == 0 and len(set(names)) == len(names)
 for sheet in range(len(names) // 9):
@@ -62,5 +77,15 @@ for sheet in range(len(names) // 9):
     for tile in range(9):
         x,y=tile%3*418,tile//3*418
         name=names[9*sheet+tile]
-        output[name]=regions(image[y:y+418,x:x+418],name)
+        x,y,right,bottom = boxes.get(name,(x,y,x+418,y+418))
+        crop = image[y:bottom,x:right]
+        height,width = crop.shape
+        size = max(width,height) + (36 if name in boxes else 0)
+        top,left = (size-height)//2,(size-width)//2
+        gray = np.full((size,size),255,dtype=np.uint8)
+        gray[top:top+height,left:left+width] = crop
+        if name in boxes:
+            bounds[name] = [x,y,right,bottom,size]
+        output[name]=regions(gray,name)
 (folder/'regions.json').write_text(json.dumps(output,separators=(',',':')))
+(folder/'bounds.json').write_text(json.dumps(bounds,indent=2)+'\n')
