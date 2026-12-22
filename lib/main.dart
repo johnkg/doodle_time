@@ -40,7 +40,8 @@ class KidsDrawApp extends StatelessWidget {
       home: Studio(
           store: progressStore,
           now: now,
-          sketchbook: (guide) => DrawScreen(
+          sketchbook: (guide, page) => DrawScreen(
+                initialPage: page,
                 initialGuide: guide,
                 store: store,
                 progressStore: progressStore,

@@ -27,7 +27,7 @@ All 30 drawings have four illustrated graphite stages with zoom, optional narrat
 - Draw with finger/mouse: a fine pencil and 3 brush sizes, 5 graphite tones, 10 colors, rainbow brush
 - Eraser (erases strokes only, never the coloring page)
 - Stamps (emoji) - tap to place
-- 36 graphite coloring pictures with tap-to-fill areas in Sketchbook → Pictures → Color a picture
+- 36 graphite coloring pictures with tap-to-fill areas from Home or Sketchbook → Pictures → Color a picture
 - Learn to draw with 30 animated lessons in four tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
 - Pencil Studio introduces shadow (Sphere), contour (Pear), depth (Peaks), texture (Eye), and symmetry (Fox). The home card suggests the first unfinished study. Each study ends with a question to help learners check their work.
 - Read-aloud: a speaker button reads each lesson step (flutter_tts; also auto-reads when Sounds and voice is on)

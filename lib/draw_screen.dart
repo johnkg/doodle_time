@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'board_painter.dart';
+import 'coloring_gallery.dart';
 import 'daily.dart';
 import 'drawing_controller.dart';
 import 'drawing_store.dart';
@@ -25,7 +26,13 @@ enum _Mode { graphite, paper, canvas }
 
 class DrawScreen extends StatefulWidget {
   const DrawScreen(
-      {super.key, this.store, this.progressStore, this.now, this.initialGuide});
+      {super.key,
+      this.store,
+      this.progressStore,
+      this.now,
+      this.initialGuide,
+      this.initialPage});
+  final ColoringPage? initialPage;
   final DrawingGuide? initialGuide;
 
   /// Clock, injectable for tests. Null = real time.
@@ -153,6 +160,8 @@ class _DrawScreenState extends State<DrawScreen> {
   Future<void> _initialize() async {
     await Future.wait([c.restore(), _loadProgress()]);
     if (mounted && c.page != null) setState(() => _colors = true);
+    final page = widget.initialPage;
+    if (mounted && page != null && page != c.page) await _selectPage(page);
     final guide = widget.initialGuide;
     if (mounted && guide != null) await _startGuide(guide, trace: true);
   }
@@ -477,26 +486,11 @@ class _DrawScreenState extends State<DrawScreen> {
                           ),
                         ],
                       ])),
-                      GridView.builder(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          itemCount: coloringPages.length + 1,
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 154,
-                                  childAspectRatio: 0.84,
-                                  crossAxisSpacing: 10,
-                                  mainAxisSpacing: 12),
-                          itemBuilder: (_, index) {
-                            final page = index == coloringPages.length
-                                ? null
-                                : coloringPages[index];
-                            return _PageChoice(
-                                page: page,
-                                label: page?.name ?? 'Blank',
-                                onTap: () {
-                                  Navigator.pop(ctx);
-                                  _selectPage(page);
-                                });
+                      ColoringGallery(
+                          includeBlank: true,
+                          onSelected: (page) {
+                            Navigator.pop(ctx);
+                            _selectPage(page);
                           }),
                     ]))
                   ])))),
@@ -996,7 +990,7 @@ class _DrawScreenState extends State<DrawScreen> {
                     key: _boardKey,
                     child: c.page?.tile == null
                         ? CustomPaint(size: size, painter: BoardPainter(c))
-                        : _Sheet(
+                        : ColoringSheet(
                             tile: c.page!.tile!,
                             builder: (image) => CustomPaint(
                                 size: size,
@@ -1386,80 +1380,4 @@ class _LessonNode extends StatelessWidget {
       ),
     );
   }
-}
-
-class _PageChoice extends StatelessWidget {
-  const _PageChoice({
-    required this.page,
-    required this.label,
-    required this.onTap,
-  });
-
-  final ColoringPage? page;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-      side: const BorderSide(color: Color(0xffdae5e3), width: 1),
-    );
-    final tile = page?.tile;
-    return Material(
-        color: Colors.white,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-            onTap: onTap,
-            child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Column(children: [
-                  Expanded(
-                      child: tile == null
-                          ? const Icon(Icons.note_add_outlined,
-                              size: 42, color: studioAccent)
-                          : _Sheet(
-                              tile: tile,
-                              builder: (image) => FittedBox(
-                                  child: SizedBox.square(
-                                      dimension: 418,
-                                      child: Stack(children: [
-                                        Positioned(
-                                            left: -tile.source.left,
-                                            top: -tile.source.top,
-                                            child: RawImage(
-                                                image: image,
-                                                filterQuality:
-                                                    FilterQuality.medium))
-                                      ]))))),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(label,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: studioInk,
-                              fontSize: 15))),
-                ]))));
-  }
-}
-
-/// Share a decoded sheet between grid cells and the active canvas.
-class _Sheet extends StatelessWidget {
-  const _Sheet({required this.tile, required this.builder});
-  final ColoringTile tile;
-  final Widget Function(ui.Image) builder;
-  @override
-  Widget build(BuildContext context) => FutureBuilder<ui.Image>(
-      future: tile.load(),
-      builder: (_, snapshot) {
-        if (snapshot.hasError) {
-          return const Center(child: Icon(Icons.broken_image_outlined));
-        }
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return builder(snapshot.requireData);
-      });
 }

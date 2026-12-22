@@ -100,6 +100,17 @@ void main() {
     expect(find.text('Drawing library'), findsNothing);
   });
 
+  testWidgets('home opens the same coloring pictures directly', (tester) async {
+    await tester.pumpWidget(const KidsDrawApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Color a picture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Butterfly'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fill'), findsOneWidget);
+    expect(find.byTooltip('Pictures'), findsOneWidget);
+  });
+
   testWidgets('sketchbook switches between graphite and colors',
       (tester) async {
     await openSketchbook(tester, const KidsDrawApp());

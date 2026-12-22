@@ -1,0 +1,111 @@
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'pages.dart';
+import 'studio_style.dart';
+
+class ColoringGallery extends StatelessWidget {
+  const ColoringGallery(
+      {super.key, required this.onSelected, this.includeBlank = false});
+  final ValueChanged<ColoringPage?> onSelected;
+  final bool includeBlank;
+  @override
+  Widget build(BuildContext context) => GridView.builder(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      itemCount: coloringPages.length + (includeBlank ? 1 : 0),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 154,
+          childAspectRatio: 0.84,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 12),
+      itemBuilder: (_, index) {
+        final page =
+            index == coloringPages.length ? null : coloringPages[index];
+        return _PageChoice(
+            page: page,
+            label: page?.name ?? 'Blank',
+            onTap: () {
+              onSelected(page);
+            });
+      });
+}
+
+class ColoringPreview extends StatelessWidget {
+  const ColoringPreview(this.tile, {super.key});
+  final ColoringTile tile;
+  @override
+  Widget build(BuildContext context) => ColoringSheet(
+      tile: tile,
+      builder: (image) => FittedBox(
+          child: SizedBox.square(
+              dimension: 418,
+              child: Stack(children: [
+                Positioned(
+                    left: -tile.source.left,
+                    top: -tile.source.top,
+                    child: RawImage(
+                        image: image, filterQuality: FilterQuality.medium))
+              ]))));
+}
+
+class _PageChoice extends StatelessWidget {
+  const _PageChoice({
+    required this.page,
+    required this.label,
+    required this.onTap,
+  });
+
+  final ColoringPage? page;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+      side: const BorderSide(color: Color(0xffdae5e3), width: 1),
+    );
+    final tile = page?.tile;
+    return Material(
+        color: Colors.white,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: onTap,
+            child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(children: [
+                  Expanded(
+                      child: tile == null
+                          ? const Icon(Icons.note_add_outlined,
+                              size: 42, color: studioAccent)
+                          : ColoringPreview(tile)),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(label,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: studioInk,
+                              fontSize: 15))),
+                ]))));
+  }
+}
+
+/// Share a decoded sheet between grid cells and the active canvas.
+class ColoringSheet extends StatelessWidget {
+  const ColoringSheet({super.key, required this.tile, required this.builder});
+  final ColoringTile tile;
+  final Widget Function(ui.Image) builder;
+  @override
+  Widget build(BuildContext context) => FutureBuilder<ui.Image>(
+      future: tile.load(),
+      builder: (_, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(child: Icon(Icons.broken_image_outlined));
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const SizedBox.expand();
+        }
+        return builder(snapshot.requireData);
+      });
+}

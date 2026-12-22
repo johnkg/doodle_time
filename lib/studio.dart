@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'daily.dart';
+import 'pages.dart';
+import 'coloring_gallery.dart';
 import 'drawing_store.dart';
 import 'guides.dart';
 import 'speech_service.dart';
@@ -11,7 +13,7 @@ import 'studio_style.dart';
 
 class Studio extends StatefulWidget {
   const Studio({super.key, required this.sketchbook, this.store, this.now});
-  final Widget Function(DrawingGuide? guide) sketchbook;
+  final Widget Function(DrawingGuide? guide, ColoringPage? page) sketchbook;
   final ProgressStore? store;
   final DateTime Function()? now;
   @override
@@ -37,13 +39,43 @@ class _StudioState extends State<Studio> {
   LessonTrack get track => lessonTracks[selected];
   List<DrawingGuide> get lessons => track.guides;
 
-  Future<void> sketch([DrawingGuide? guide]) async {
-    await Navigator.push(
-        context, MaterialPageRoute(builder: (_) => widget.sketchbook(guide)));
+  Future<void> sketch([DrawingGuide? guide, ColoringPage? page]) async {
+    await Navigator.push(context,
+        MaterialPageRoute(builder: (_) => widget.sketchbook(guide, page)));
     if (mounted) await load();
   }
 
-  Widget preview(int i) => StudyArt(lessons[i]);
+  Widget preview(int i) {
+    final guide = lessons[i];
+    final name = guide.name == 'Sailboat' ? 'Boat' : guide.name;
+    final tile = coloringPages.where((p) => p.name == name).firstOrNull?.tile;
+    return tile == null ? StudyArt(guide) : ColoringPreview(tile);
+  }
+
+  Future<void> choosePicture() async {
+    final page = await showModalBottomSheet<ColoringPage>(
+        context: context,
+        useSafeArea: true,
+        isScrollControlled: true,
+        backgroundColor: studioPaper,
+        builder: (ctx) => SafeArea(
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Column(children: [
+                  Row(children: [
+                    const Expanded(
+                        child: Text('Color a picture', style: studioTitle)),
+                    IconButton(
+                        tooltip: 'Close library',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(ctx)),
+                  ]),
+                  Expanded(
+                      child: ColoringGallery(
+                          onSelected: (p) => Navigator.pop(ctx, p))),
+                ]))));
+    if (mounted && page != null) await sketch(null, page);
+  }
 
   Widget selector(bool narrow) => LayoutBuilder(builder: (context, box) {
         final columns = narrow ? 2 : 4;
@@ -196,6 +228,51 @@ class _StudioState extends State<Studio> {
                           ]),
                           const SizedBox(height: 16),
                           selector(narrow),
+                          const SizedBox(height: 8),
+                          Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                  onTap: choosePicture,
+                                  child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 6),
+                                      child: Row(children: [
+                                        const Icon(Icons.palette_outlined,
+                                            color: studioAccent, size: 21),
+                                        const SizedBox(width: 9),
+                                        Expanded(
+                                            child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                              const Text('Color a picture',
+                                                  style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: studioInk)),
+                                              Text(
+                                                  '${coloringPages.length} pictures',
+                                                  style: const TextStyle(
+                                                      fontSize: 12,
+                                                      color: studioAccent)),
+                                            ])),
+                                        for (final name in [
+                                          'Fish',
+                                          'Butterfly',
+                                          'Cat'
+                                        ])
+                                          SizedBox.square(
+                                              dimension: narrow ? 38 : 50,
+                                              child: ColoringPreview(
+                                                  coloringPages
+                                                      .firstWhere(
+                                                          (p) => p.name == name)
+                                                      .tile!)),
+                                        const Icon(Icons.chevron_right,
+                                            color: studioAccent)
+                                      ])))),
                           const SizedBox(height: 16),
                           Container(
                               padding: EdgeInsets.all(narrow ? 20 : 32),
