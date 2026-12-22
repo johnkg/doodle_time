@@ -15,6 +15,8 @@ names = [
     'Lion','Dolphin','Balloon','Elephant','Owl','Cake','Castle','Seahorse','Rose',
     'Whale','Strawberry','Kite','Bee','Shell','Dinosaur','Jellyfish','Tulip','Snail',
     'Red panda','Hibiscus','Sea turtle','Horse','Pineapple','Hummingbird','Crab','Eagle','Maple leaf',
+    'Ocean sunset','Peaks','Lighthouse','Palm beach','Waterfall','Country road',
+    'Moonlit lake','Desert sunset','Evening sail',
 ]
 
 def regions(gray, name, origin):
@@ -81,6 +83,11 @@ def regions(gray, name, origin):
 # Individual crop boxes keep the tips of tails and petals inside each tile.
 # Pad the tap map to a square without stretching the original art.
 boxes = {
+    'Ocean sunset': (0,0,419,420), 'Peaks': (419,0,829,420),
+    'Lighthouse': (829,0,1254,421), 'Palm beach': (0,420,415,839),
+    'Waterfall': (415,420,827,839), 'Country road': (827,421,1254,839),
+    'Moonlit lake': (0,839,415,1254), 'Desert sunset': (415,839,827,1254),
+    'Evening sail': (827,839,1254,1254),
     "Red panda": (0, 0, 422, 436), "Hibiscus": (422, 0, 816, 415),
     "Sea turtle": (816, 0, 1254, 420), "Horse": (0, 436, 430, 830),
     "Pineapple": (430, 415, 820, 836), "Hummingbird": (820, 420, 1254, 835),

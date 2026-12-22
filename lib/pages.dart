@@ -1082,6 +1082,8 @@ class ColoringTile {
 }
 
 late final List<ColoringPage> coloringPages;
+/// Keep retired pictures and their original indices available for saved art.
+late final Map<String, ColoringPage> savedColoringPages;
 
 /// Precomputed contours keep taps deterministic and avoid running image
 /// segmentation on the device. The first region is always the background.
@@ -1112,5 +1114,6 @@ Future<void> loadColoringPages() async {
       ColoringPage(entry.key, '', regions, tile: tile),
     );
   }
-  coloringPages = List.unmodifiable(pages);
+  savedColoringPages = Map.unmodifiable({for (final p in pages) p.name: p});
+  coloringPages = List.unmodifiable(pages.where((p) => p.name != 'Sea turtle'));
 }

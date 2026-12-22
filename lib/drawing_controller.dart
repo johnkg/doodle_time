@@ -91,7 +91,8 @@ class DrawingController extends ChangeNotifier {
     final map = jsonDecode(raw) as Map<String, dynamic>;
     final pageName = map['page'] as String?;
     ColoringPage? p;
-    final library = map['art'] == 'graphite-1' ? coloringPages : legacyPages;
+    final library =
+        map['art'] == 'graphite-1' ? savedColoringPages.values : legacyPages;
     for (final candidate in library) {
       if (candidate.name == pageName) p = candidate;
     }

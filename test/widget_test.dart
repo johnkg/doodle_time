@@ -46,8 +46,8 @@ Future<void> openSketchbook(WidgetTester tester, Widget app) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadColoringPages);
-  test('54 coloring pages use separate backgrounds and interiors', () {
-    expect(coloringPages, hasLength(54));
+  test('62 coloring pages use separate backgrounds and interiors', () {
+    expect(coloringPages, hasLength(62));
     for (final page in coloringPages) {
       expect(page.regions.length, greaterThan(1), reason: page.name);
       expect(page.tile, isNotNull);
@@ -82,7 +82,7 @@ void main() {
     await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.byTooltip('Pictures'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Color a picture · 54'));
+    await tester.tap(find.text('Color a picture · 62'));
     // Let the decoded sheet futures finish in the real async zone.
     Future<void> settleSheets() async {
       await tester.pump();
@@ -98,6 +98,52 @@ void main() {
     await settleSheets();
     expect(find.text('Fill'), findsOneWidget);
     expect(find.text('Drawing library'), findsNothing);
+  });
+
+  test('only one turtle is listed and retired turtle drawings still restore',
+      () {
+    expect(
+        coloringPages
+            .where((p) => p.name.toLowerCase().contains('turtle'))
+            .single
+            .name,
+        'Turtle');
+    final c = DrawingController()
+      ..decode(
+          '{"v":2,"art":"graphite-1","page":"Sea turtle","ops":[{"t":"f","i":1,"c":4278190080}]}');
+    expect(c.page?.tile?.index, 47);
+    expect(c.ops.single, isA<FillOp>());
+    c.dispose();
+  });
+
+  testWidgets('scenery opens from home and filters the coloring gallery',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const KidsDrawApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scenery').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Start · Ocean sunset'), findsOneWidget);
+    await tester.tap(find.text('Color a picture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scenery · 9'));
+    await tester.pumpAndSettle();
+    expect(find.text('House'), findsNothing);
+    for (final g in sceneryCourse) {
+      expect(find.text(g.name), findsOneWidget);
+    }
+    await tester.tap(find.text('Ocean sunset'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fill'), findsOneWidget);
+  });
+
+  test('Peaks remains replayable for returning artists', () {
+    final t = lessonTracks.firstWhere((t) => t.name == 'Scenery');
+    expect(lessonAfter(t.guides.first)?.name, 'Peaks');
+    expect(isUnlocked(t, 1, {'Peaks'}), isTrue);
+    expect(pencilCourse.any((g) => g.name == 'Peaks'), isFalse);
   });
 
   testWidgets('home opens the same coloring pictures directly', (tester) async {
@@ -151,6 +197,8 @@ void main() {
       (tester) async {
     await tester.pumpWidget(const KidsDrawApp());
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Start · Sphere'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Start · Sphere'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Replay'));
@@ -195,13 +243,15 @@ void main() {
     await tester.pumpWidget(const KidsDrawApp());
     await tester.pumpAndSettle();
     for (final t in lessonTracks) {
-      final button = find.text('${t.guides.length} drawings');
+      final button = find.text(t.name).first;
       expect(button, findsOneWidget);
       await tester.tap(button);
       await tester.pumpAndSettle();
       expect(find.text('Start · ${t.guides.first.name}'), findsOneWidget);
       expect(find.text(t.guides[1].name), findsOneWidget);
     }
+    await tester.tap(find.text('Animals').first);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Start · Fish'));
     await tester.pumpAndSettle();
     expect(find.text('STEP 1 OF 4'), findsOneWidget);
@@ -221,6 +271,8 @@ void main() {
       addTearDown(tester.view.reset);
       final store = MemoryProgress();
       await tester.pumpWidget(KidsDrawApp(progressStore: store));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start · Sphere'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Start · Sphere'));
       await tester.pumpAndSettle();
@@ -288,11 +340,12 @@ void main() {
     await tester.tap(find.textContaining('Done'));
     await tester.pumpAndSettle();
     expect(progress.done, contains('Pear'));
-    await tester.tap(find.text('Next · Peaks'));
+    await tester.tap(find.text('Next · Eye'));
     await tester.pumpAndSettle();
     expect(
         find.descendant(
-            of: find.byType(AlertDialog), matching: find.text('Near and far')),
+            of: find.byType(AlertDialog),
+            matching: find.text('Highlights and texture')),
         findsOneWidget);
   });
 

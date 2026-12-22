@@ -22,16 +22,17 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
-All 33 drawings have four illustrated line drawing stages with zoom, optional narration and a final self-check. The paths are Pencil Studio (5), Nature (7), Things (9) and Animals (12). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for temporary on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks compare strokes with the current guide and highlight missed areas. They do not assess paper drawings. Sketchbook and the paths share progress.
+All 41 drawings have four illustrated line drawing stages with zoom, optional narration and a final self-check. The paths are Pencil Studio (4), Nature (7), Things (9), Animals (12) and Scenery (9). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for temporary on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks compare strokes with the current guide and highlight missed areas. They do not assess paper drawings. Sketchbook and the paths share progress.
 
 - Draw with finger/mouse: a fine pencil and 3 brush sizes, 5 graphite tones, 10 colors, rainbow brush
 - Eraser (erases strokes only, never the coloring page)
 - Stamps (emoji) - tap to place
-- 54 outline coloring pictures with tap-to-fill areas from Home or Sketchbook → Pictures → Color a picture
-- Learn to draw with 33 animated lessons in four tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
-- Pencil Studio introduces shadow (Sphere), contour (Pear), depth (Peaks), texture (Eye), and symmetry (Fox). The home card suggests the first unfinished study. Each study ends with a question to help learners check their work.
+- 62 outline coloring pictures with tap-to-fill areas from Home or Sketchbook → Pictures → Color a picture
+- Learn to draw with 41 animated lessons in five tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
+- Scenery includes nine guided landscapes with matching coloring pages. Start with Ocean sunset and move on to Peaks.
+- Pencil Studio introduces shadow (Sphere), contour (Pear), texture (Eye), and symmetry (Fox). The home card suggests the first unfinished study. Each study ends with a question to help learners check their work.
 - Read-aloud: a speaker button reads each lesson step (flutter_tts; also auto-reads when Sounds and voice is on)
-- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/33" (shared_preferences)
+- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/41" (shared_preferences)
 - Daily drawing: on an empty canvas a card shows "Today's drawing" (one lesson per calendar day, same on every device, no internet). Finishing it shows ⭐ Done today and builds a "🔥 n days in a row" streak (shown from 2 days). Day entries are stored as `day:YYYY-MM-DD` in the same progress set as lesson stickers
 - Undo, redo, clear (with "Start over?" confirm)
 - Autosave: your drawing is still there next launch (shared_preferences)

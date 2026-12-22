@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'shapes.dart';
 part 'pencil_course.dart';
 part 'field_lessons.dart';
+part 'scenery.dart';
 
 /// How a lesson shape is drawn in the reference picture.
 enum GuideKind {
@@ -3118,6 +3119,7 @@ final List<DrawingGuide> drawingGuides = [
   _lv(3, _mapleLeaf()),
   _lv(3, _kiteStudy()),
   _lv(3, _whaleStudy()),
+  ...sceneryCourse,
 ];
 
 /// A themed chain of lessons. The first lesson is open; finishing one opens
@@ -3163,4 +3165,5 @@ final List<LessonTrack> lessonTracks = [
     'Lion',
     'Whale',
   ]),
+  LessonTrack('Scenery', '🌳', sceneryCourse.map((g) => g.name).toList()),
 ];
