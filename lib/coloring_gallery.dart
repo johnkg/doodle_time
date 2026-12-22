@@ -1,32 +1,66 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'pages.dart';
+import 'guides.dart';
 import 'studio_style.dart';
 
-class ColoringGallery extends StatelessWidget {
+class ColoringGallery extends StatefulWidget {
   const ColoringGallery(
       {super.key, required this.onSelected, this.includeBlank = false});
   final ValueChanged<ColoringPage?> onSelected;
   final bool includeBlank;
   @override
-  Widget build(BuildContext context) => GridView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      itemCount: coloringPages.length + (includeBlank ? 1 : 0),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 154,
-          childAspectRatio: 0.84,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 12),
-      itemBuilder: (_, index) {
-        final page =
-            index == coloringPages.length ? null : coloringPages[index];
-        return _PageChoice(
-            page: page,
-            label: page?.name ?? 'Blank',
-            onTap: () {
-              onSelected(page);
-            });
-      });
+  State<ColoringGallery> createState() => _ColoringGalleryState();
+}
+
+class _ColoringGalleryState extends State<ColoringGallery> {
+  bool scenery = false;
+  @override
+  Widget build(BuildContext context) {
+    final pictures = scenery
+        ? [
+            for (final guide in sceneryCourse)
+              coloringPages.firstWhere((page) => page.name == guide.name)
+          ]
+        : coloringPages;
+    return Column(children: [
+      Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(children: [
+                ChoiceChip(
+                    label: const Text('All pictures'),
+                    selected: !scenery,
+                    onSelected: (_) => setState(() => scenery = false)),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                    label: Text('Scenery · ${sceneryCourse.length}'),
+                    selected: scenery,
+                    onSelected: (_) => setState(() => scenery = true)),
+              ]))),
+      Expanded(
+          child: GridView.builder(
+              key: ValueKey(scenery),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              itemCount:
+                  pictures.length + (widget.includeBlank && !scenery ? 1 : 0),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 154,
+                  childAspectRatio: 0.84,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 12),
+              itemBuilder: (_, index) {
+                final page = index == pictures.length ? null : pictures[index];
+                return _PageChoice(
+                    page: page,
+                    label: page?.name ?? 'Blank',
+                    onTap: () {
+                      widget.onSelected(page);
+                    });
+              }))
+    ]);
+  }
 }
 
 class ColoringPreview extends StatelessWidget {

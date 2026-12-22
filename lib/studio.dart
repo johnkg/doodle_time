@@ -77,12 +77,14 @@ class _StudioState extends State<Studio> {
     if (mounted && page != null) await sketch(null, page);
   }
 
-  Widget selector(bool narrow) => LayoutBuilder(builder: (context, box) {
-        final columns = narrow ? 2 : 4;
+  Widget selector() => LayoutBuilder(builder: (context, box) {
+        final columns = box.maxWidth < 850 ? 2 : lessonTracks.length;
         return Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (i, t) in lessonTracks.indexed)
             SizedBox(
-                width: (box.maxWidth - 8 * (columns - 1)) / columns,
+                width: columns == 2 && i == lessonTracks.length - 1
+                    ? box.maxWidth
+                    : (box.maxWidth - 8 * (columns - 1)) / columns,
                 child: Semantics(
                     selected: selected == i,
                     button: true,
@@ -101,7 +103,8 @@ class _StudioState extends State<Studio> {
                                         Icons.draw_outlined,
                                         Icons.park_outlined,
                                         Icons.rocket_launch_outlined,
-                                        Icons.pets_outlined
+                                        Icons.pets_outlined,
+                                        Icons.landscape_outlined
                                       ][i],
                                       size: 21,
                                       color: selected == i
@@ -125,7 +128,24 @@ class _StudioState extends State<Studio> {
                                                 color: selected == i
                                                     ? Colors.white
                                                     : studioAccent))
-                                      ]))
+                                      ])),
+                                  if (columns == 2 &&
+                                      i == lessonTracks.length - 1 &&
+                                      box.maxWidth >= 320)
+                                    for (final guide in [0, 1, 3])
+                                      Padding(
+                                          padding:
+                                              const EdgeInsets.only(left: 5),
+                                          child: ClipOval(
+                                              child: ColoredBox(
+                                                  color: Colors.white,
+                                                  child: SizedBox.square(
+                                                      dimension: 36,
+                                                      child: ColoringPreview(
+                                                          savedColoringPages[t
+                                                                  .guides[guide]
+                                                                  .name]!
+                                                              .tile!))))),
                                 ]))))))
         ]);
       });
@@ -167,6 +187,7 @@ class _StudioState extends State<Studio> {
     final next = lessons.indexWhere((g) => !done.contains(g.name));
     final focus = next < 0 ? 0 : next;
     final narrow = MediaQuery.sizeOf(context).width < 680;
+    final cover = track.name == 'Scenery' ? focus : lessons.length - 1;
     final hero = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -179,7 +200,8 @@ class _StudioState extends State<Studio> {
                 'Learn to draw',
                 'Explore nature',
                 'Everyday shapes',
-                'Draw animals'
+                'Draw animals',
+                'Draw a landscape'
               ][selected],
               style: studioTitle.copyWith(fontSize: narrow ? 30 : 42)),
           const SizedBox(height: 8),
@@ -188,7 +210,8 @@ class _StudioState extends State<Studio> {
                 'From simple shapes to a fox portrait. Grab a pencil, paper and an eraser.',
                 'Draw the sun, trees and flowers using circles, curves and simple lines.',
                 'Build houses, trains and rockets from simple shapes. Try tracing the outlines on the canvas.',
-                'Start with a fish and work up to a whale. Practice wings, paws and fur one step at a time.'
+                'Start with a fish and work up to a whale. Practice wings, paws and fur one step at a time.',
+                'Start with the sun dipping into the sea. Add reflections, distant peaks and winding roads.'
               ][selected],
               style: TextStyle(
                   fontSize: 16, height: 1.4, color: Color(0xff516371))),
@@ -227,7 +250,7 @@ class _StudioState extends State<Studio> {
                                 label: const Text('Sketchbook')),
                           ]),
                           const SizedBox(height: 16),
-                          selector(narrow),
+                          selector(),
                           const SizedBox(height: 8),
                           Material(
                               color: Colors.white,
@@ -282,8 +305,7 @@ class _StudioState extends State<Studio> {
                               child: narrow
                                   ? Column(children: [
                                       SizedBox(
-                                          height: 148,
-                                          child: preview(lessons.length - 1)),
+                                          height: 148, child: preview(cover)),
                                       const SizedBox(height: 12),
                                       hero
                                     ])
@@ -293,8 +315,7 @@ class _StudioState extends State<Studio> {
                                           child: Center(
                                               child: SizedBox.square(
                                                   dimension: 250,
-                                                  child: preview(
-                                                      lessons.length - 1))))
+                                                  child: preview(cover))))
                                     ])),
                           const SizedBox(height: 28),
                           Row(children: [

@@ -7,6 +7,7 @@ const unlockAllKey = 'unlock:all';
 /// before it is finished (or when a grown-up unlocked everything).
 bool isUnlocked(LessonTrack track, int index, Set<String> done) =>
     index == 0 ||
+    done.contains(track.guides[index].name) ||
     done.contains(unlockAllKey) ||
     done.contains(track.guides[index - 1].name);
 

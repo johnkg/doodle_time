@@ -4,12 +4,19 @@ part of 'guides.dart';
 final pencilCourse = [
   _sphereStudy(),
   _pearStudy(),
-  _peaksStudy(),
   _eyeStudy(),
   _foxStudy(),
 ];
 
 const studioSkills = {
+  'Ocean sunset': 'Horizon and reflection',
+  'Palm beach': 'Sloping trunks',
+  'Lighthouse': 'Tapered towers',
+  'Country road': 'Perspective',
+  'Waterfall': 'Flowing water',
+  'Moonlit lake': 'Light on water',
+  'Desert sunset': 'Overlapping layers',
+  'Evening sail': 'Wind and movement',
   'Sphere': 'Light and shadow',
   'Pear': 'Curved outlines',
   'Peaks': 'Near and far',
@@ -18,6 +25,14 @@ const studioSkills = {
 };
 
 const studioChecks = {
+  'Ocean sunset': 'Does the sunlight make a path across the sea?',
+  'Palm beach': 'Do the palm leaves fan out from one point?',
+  'Lighthouse': 'Is the tower wider at the bottom?',
+  'Country road': 'Does your road get narrower in the distance?',
+  'Waterfall': 'Do the falling lines end at the pool?',
+  'Moonlit lake': 'Is the reflection directly below the moon?',
+  'Desert sunset': 'Does the cactus stand in front of the cliffs?',
+  'Evening sail': 'Do the sails curve away from the mast?',
   'Sphere': 'Is the shadow opposite the bright spot?',
   'Pear': 'Can you follow the outline in one smooth sweep?',
   'Peaks': 'Which looks closer, the trees or the peaks?',
@@ -101,77 +116,6 @@ DrawingGuide _pearStudy() {
         ]),
       ],
       level: 1);
-}
-
-DrawingGuide _peaksStudy() {
-  const ridge = [
-    Offset(6, 60),
-    Offset(26, 32),
-    Offset(34, 42),
-    Offset(53, 15),
-    Offset(68, 37),
-    Offset(74, 30),
-    Offset(94, 60),
-  ];
-  return DrawingGuide(
-      'Peaks',
-      '✏️',
-      [
-        GuideStep('Draw a light line where the lake begins.', [
-          _helpLine(const [Offset(6, 60), Offset(94, 60)]),
-        ]),
-        GuideStep(
-            'Zigzag up and down. Make the middle peak tall.', [_line(ridge)]),
-        GuideStep('Split each peak with a rocky edge.', [
-          for (final p in [ridge[1], ridge[3], ridge[5]])
-            _line([
-              p,
-              p + const Offset(-2, 9),
-              p + const Offset(2, 14),
-              Offset(p.dx - 5, 60),
-            ]),
-        ]),
-        GuideStep('Shade only the right slopes.', [
-          for (int i = 1; i < 6; i += 2)
-            _hatch(
-              polyPath([
-                ridge[i],
-                ridge[i + 1],
-                Offset(ridge[i].dx + 6, 60),
-                Offset(ridge[i].dx - 5, 60),
-                ridge[i] + const Offset(2, 14),
-                ridge[i] + const Offset(-2, 9),
-              ]),
-              angle: 0.85,
-              gap: 1.5,
-            ),
-        ]),
-        GuideStep('Trace the shore. Add a sun in the gap.', [
-          _line(const [Offset(6, 60), Offset(94, 60)]),
-          _circle(32, 21, 7),
-          ..._gull(74, 17),
-          ..._gull(81, 13),
-        ]),
-        GuideStep('Draw short flat ripples under the sun.', [
-          for (int i = 0; i < 13; i++)
-            _fine([
-              Offset(23 + (i * 5 % 10).toDouble(), 63.0 + i * 2.0),
-              Offset(37 + (i * 7 % 9).toDouble(), 63.0 + i * 2.0),
-            ]),
-        ]),
-        GuideStep('Add dark pine trees close to you.', [
-          for (final (x, h) in [(65.0, 26.0), (77.0, 42.0), (89.0, 21.0)]) ...[
-            _line([Offset(x, 92 - h), Offset(x, 92)]),
-            for (int i = 1; i <= 11; i++)
-              for (final sign in [-1, 1])
-                _line([
-                  Offset(x, 92 - h + i * h / 16),
-                  Offset(x + sign * i * 0.65, 92 - h + i * h / 16 + 5),
-                ]),
-          ],
-        ]),
-      ],
-      level: 2);
 }
 
 DrawingGuide _eyeStudy() {
