@@ -22,15 +22,12 @@ names = [
 def regions(gray, name, origin):
     # A little clearance bridges breaks in contours and ignores faint hatching.
     radius = 2
-    cutoff = {'Fox': 210, 'Octopus': 202, 'Giraffe': 192, 'Dog': 184, 'Bunny': 204, 'Snail': 100, 'Shell': 110, 'Red panda': 205, 'Maple leaf': 114}.get(name,160)
+    cutoff = {'Fox': 210, 'Octopus': 202, 'Giraffe': 192, 'Dog': 184, 'Bunny': 204, 'Red panda': 190, 'Maple leaf': 148}.get(name,160)
     ink = (gray < cutoff).astype('uint8')
-    if name == "Bee":
-        # Keep the head selectable despite the dense texture around the eye.
-        ink[168:238, 294:342] = gray[168:238, 294:342] < 100
     blocked = cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(2*radius+1,)*2))
     # Close open ends in the hit map only. Coordinates are local to a tile.
     seams = {
-        'Tulip': [[(174,448),(215,448)]],
+        'Tulip': [[(171,445),(217,445)]],
         'Tree': [[(72,378),(196,384),(322,378)]],
         'Fish': [[(178,171),(174,199),(179,219)]],
         'Giraffe': [[(196,390),(350,390)]],
@@ -43,24 +40,21 @@ def regions(gray, name, origin):
     }
     for line in seams.get(name,[]):
         cv2.polylines(blocked,[np.array(line)],False,1,4)
-    # Join the tiny scales and feathers inside each contour into one
-    # tappable area. These inset polygons are in source sheet coordinates.
-    groups = {
-        'Sea turtle': [
-            [(891,75),(933,47),(989,32),(1032,37),(1067,58),(1073,76),(1026,78),(979,74)],
-            [(1151,150),(1194,160),(1222,190),(1242,227),(1241,275),(1226,330),(1206,351),(1198,322),(1192,246),(1176,196),(1152,187)],
-            [(832,322),(862,278),(896,253),(906,282),(882,306)],
-            [(910,405),(909,359),(937,311),(1004,312),(977,361),(942,399),(920,408)],
-            [(1117,77),(1152,45),(1192,22),(1217,25),(1226,42),(1198,73),(1170,93),(1151,124)],
-        ],
-        'Hummingbird': [
-            [(1061,584),(1080,551),(1100,535),(1130,533),(1153,541),(1128,555),(1102,594),(1100,613)],
-        ],
+    # Carry the open horizons across the white margins in the tap map.
+    # These coordinates are on the original sheet. Nothing is drawn here.
+    edges = {
+        'Ocean sunset': [[(-60,224),(19,224)],[(390,230),(460,230)], [(-60,336),(25,332)]],
+        'Peaks': [[(360,278),(449,278)],[(810,258),(870,258)],[(389,308),(440,305)],[(478,141),(488,133)],[(801,165),(875,165)]],
+        'Lighthouse': [[(790,244),(850,244)],[(1031,244),(1061,237),(1134,232),(1210,242),(1310,240)],[(1226,260),(1310,260)]],
+        'Palm beach': [[(-60,672),(23,672)],[(391,672),(476,672)],[(375,794),(467,793)]],
+        'Waterfall': [[(362,641),(430,627)],[(802,550),(888,550)],[(360,687),(438,686)],[(800,748),(880,748)]],
+        'Country road': [[(785,672),(851,667)],[(1232,565),(1310,564)],[(1233,671),(1310,671)],[(1015,802),(1019,874)],[(1199,803),(1218,875)]],
+        'Moonlit lake': [[(-70,1096),(25,1097)],[(394,1095),(460,1095)],[(111,1014),(137,1012)],[(386,981),(460,981)]],
+        'Desert sunset': [[(368,1052),(436,1049)],[(800,1056),(884,1056)],[(365,1100),(442,1100)],[(804,1096),(881,1096)]],
+        'Evening sail': [[(770,1087),(855,1087)],[(1228,1087),(1310,1087)]],
     }
-    for polygon in groups.get(name, []):
-        local = np.array(polygon)-origin
-        cv2.fillPoly(blocked, [local], 0)
-        cv2.polylines(blocked, [local], True, 1, 5)
+    for line in edges.get(name, []):
+        cv2.polylines(blocked,[np.array(line)-origin],False,1,5)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(1-blocked, connectivity=4)
     ids = [i for i in range(1,n) if stats[i,4]>=215]
     # Extend each tappable area back to the pencil line. Ignore tiny flecks.
@@ -90,8 +84,8 @@ boxes = {
     'Evening sail': (827,839,1254,1254),
     "Red panda": (0, 0, 422, 436), "Hibiscus": (422, 0, 816, 415),
     "Sea turtle": (816, 0, 1254, 420), "Horse": (0, 436, 430, 830),
-    "Pineapple": (430, 415, 820, 836), "Hummingbird": (820, 420, 1254, 835),
-    "Crab": (0, 830, 413, 1254), "Eagle": (413, 836, 839, 1254),
+    "Pineapple": (430, 415, 820, 834), "Hummingbird": (820, 420, 1254, 835),
+    "Crab": (0, 830, 413, 1254), "Eagle": (413, 835, 839, 1254),
     "Maple leaf": (839, 835, 1254, 1254),
     'Whale': (0, 0, 422, 420), 'Strawberry': (422, 0, 820, 420),
     'Kite': (822, 0, 1254, 430), 'Bee': (0, 420, 416, 814),

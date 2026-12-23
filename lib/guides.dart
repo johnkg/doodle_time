@@ -6,6 +6,7 @@ import 'shapes.dart';
 part 'pencil_course.dart';
 part 'field_lessons.dart';
 part 'scenery.dart';
+part 'picture_guides.dart';
 
 /// How a lesson shape is drawn in the reference picture.
 enum GuideKind {
@@ -3120,6 +3121,11 @@ final List<DrawingGuide> drawingGuides = [
   _lv(3, _kiteStudy()),
   _lv(3, _whaleStudy()),
   ...sceneryCourse,
+  ..._naturePictures,
+  ..._thingsPictures,
+  ..._waterPictures,
+  ..._wildlifePictures,
+  ..._portraitPictures,
 ];
 
 /// A themed chain of lessons. The first lesson is open; finishing one opens
@@ -3138,8 +3144,16 @@ class LessonTrack {
 /// Every lesson is in exactly one track, easiest first.
 final List<LessonTrack> lessonTracks = [
   LessonTrack("Pencil studio", "✏️", pencilCourse.map((g) => g.name).toList()),
-  LessonTrack(
-      'Nature', '🌳', ['Sun', 'Moon', 'Tree', 'Mushroom', 'Flower', 'Snowman', 'Maple leaf']),
+  LessonTrack('Nature', '🌳', [
+    'Sun',
+    'Moon',
+    'Tree',
+    'Mushroom',
+    'Flower',
+    'Snowman',
+    'Maple leaf',
+    ..._naturePictures.map((g) => g.name),
+  ]),
   LessonTrack('Things', '🏠', [
     'Apple',
     'House',
@@ -3150,6 +3164,7 @@ final List<LessonTrack> lessonTracks = [
     'Robot',
     'Rocket',
     'Kite',
+    ..._thingsPictures.map((g) => g.name),
   ]),
   LessonTrack('Animals', '🐾', [
     'Fish',
@@ -3164,6 +3179,15 @@ final List<LessonTrack> lessonTracks = [
     'Giraffe',
     'Lion',
     'Whale',
+    ..._waterPictures.map((g) => g.name),
+    ..._wildlifePictures.map((g) => g.name),
+    ..._portraitPictures.map((g) => g.name),
   ]),
   LessonTrack('Scenery', '🌳', sceneryCourse.map((g) => g.name).toList()),
 ];
+
+String pictureName(DrawingGuide guide) =>
+    guide.name == 'Sailboat' ? 'Boat' : guide.name;
+final guidesByPicture = {
+  for (final guide in drawingGuides) pictureName(guide): guide,
+};

@@ -6,8 +6,12 @@ import 'studio_style.dart';
 
 class ColoringGallery extends StatefulWidget {
   const ColoringGallery(
-      {super.key, required this.onSelected, this.includeBlank = false});
+      {super.key,
+      required this.onGuide,
+      required this.onSelected,
+      this.includeBlank = false});
   final ValueChanged<ColoringPage?> onSelected;
+  final ValueChanged<DrawingGuide> onGuide;
   final bool includeBlank;
   @override
   State<ColoringGallery> createState() => _ColoringGalleryState();
@@ -47,7 +51,7 @@ class _ColoringGalleryState extends State<ColoringGallery> {
                   pictures.length + (widget.includeBlank && !scenery ? 1 : 0),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 154,
-                  childAspectRatio: 0.84,
+                  childAspectRatio: 0.69,
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 12),
               itemBuilder: (_, index) {
@@ -55,6 +59,9 @@ class _ColoringGalleryState extends State<ColoringGallery> {
                 return _PageChoice(
                     page: page,
                     label: page?.name ?? 'Blank',
+                    onGuide: page == null
+                        ? null
+                        : () => widget.onGuide(guidesByPicture[page.name]!),
                     onTap: () {
                       widget.onSelected(page);
                     });
@@ -92,11 +99,13 @@ class _PageChoice extends StatelessWidget {
     required this.page,
     required this.label,
     required this.onTap,
+    required this.onGuide,
   });
 
   final ColoringPage? page;
   final String label;
   final VoidCallback onTap;
+  final VoidCallback? onGuide;
 
   @override
   Widget build(BuildContext context) {
@@ -109,25 +118,56 @@ class _PageChoice extends StatelessWidget {
         color: Colors.white,
         shape: shape,
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-            onTap: onTap,
-            child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Column(children: [
-                  Expanded(
-                      child: tile == null
-                          ? const Icon(Icons.note_add_outlined,
-                              size: 42, color: studioAccent)
-                          : ColoringPreview(tile)),
-                  const SizedBox(height: 4),
-                  FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(label,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: studioInk,
-                              fontSize: 15))),
-                ]))));
+        child: Column(children: [
+          Expanded(
+              child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Column(children: [
+                        Expanded(
+                            child: tile == null
+                                ? const Icon(Icons.note_add_outlined,
+                                    size: 42, color: studioAccent)
+                                : ColoringPreview(tile)),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(label,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    color: studioInk,
+                                    fontSize: 15))),
+                      ])))),
+          if (onGuide != null)
+            Material(
+                color: const Color(0xffe4f3ef),
+                child: InkWell(
+                    onTap: onGuide,
+                    child: Semantics(
+                        button: true,
+                        label: 'Guide for $label',
+                        excludeSemantics: true,
+                        child: SizedBox(
+                            height: 40,
+                            child: Center(
+                                child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                              Icons.play_circle_outline_rounded,
+                                              size: 18,
+                                              color: studioAccent),
+                                          const SizedBox(width: 4),
+                                          const Text('Guide',
+                                              style: TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: studioAccent))
+                                        ]))))))),
+        ]));
   }
 }
 

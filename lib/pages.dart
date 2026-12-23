@@ -1050,7 +1050,7 @@ final List<ColoringPage> legacyPages = [
 
 /// The same source rectangle is used for previews, painting and export.
 class ColoringTile {
-  ColoringTile(this.index, List<int>? bounds)
+  ColoringTile(this.index, List<int>? bounds, {this.original = false})
       : source = bounds == null
             ? Rect.fromLTWH(index % 3 * 418.0, index ~/ 3 % 3 * 418.0, 418, 418)
             : Rect.fromLTRB(bounds[0].toDouble(), bounds[1].toDouble(),
@@ -1060,7 +1060,8 @@ class ColoringTile {
   final int index;
   final Rect source;
   final double side;
-  String get asset => 'assets/coloring/${index ~/ 9 + 1}.png';
+  final bool original;
+  String get asset => "assets/coloring/${index ~/ 9 + 1}${original ? '-v1' : ''}.png";
 
   /// Match the centered white margins used when building the fill regions.
   Rect get placement => Rect.fromLTWH(
@@ -1085,18 +1086,42 @@ late final List<ColoringPage> coloringPages;
 /// Keep retired pictures and their original indices available for saved art.
 late final Map<String, ColoringPage> savedColoringPages;
 
+late final Map<String, ColoringPage> originalColoringPages;
+
 /// Precomputed contours keep taps deterministic and avoid running image
 /// segmentation on the device. The first region is always the background.
 Future<void> loadColoringPages() async {
+  final pages = await _readSheets('');
+  savedColoringPages = Map.unmodifiable({for (final p in pages) p.name: p});
+  coloringPages = List.unmodifiable(pages.where((p) => p.name != 'Sea turtle'));
+  final previous = await _readSheets('-v1', firstIndex: 36);
+  originalColoringPages = Map.unmodifiable({
+    ...savedColoringPages,
+    for (final p in previous) p.name: p,
+  });
+}
+
+Future<List<ColoringPage>> _readSheets(
+  String suffix, {
+  int firstIndex = 0,
+}) async {
   final data =
-      jsonDecode(await rootBundle.loadString('assets/coloring/regions.json'))
+      jsonDecode(
+            await rootBundle.loadString('assets/coloring/regions$suffix.json'),
+          )
           as Map<String, dynamic>;
   final bounds =
-      jsonDecode(await rootBundle.loadString('assets/coloring/bounds.json'))
+      jsonDecode(
+            await rootBundle.loadString('assets/coloring/bounds$suffix.json'),
+          )
           as Map<String, dynamic>;
   final pages = <ColoringPage>[];
   for (final entry in data.entries) {
-    final tile = ColoringTile(pages.length, (bounds[entry.key] as List?)?.cast<int>());
+    final tile = ColoringTile(
+      firstIndex + pages.length,
+      (bounds[entry.key] as List?)?.cast<int>(),
+      original: suffix.isNotEmpty,
+    );
     final extent = tile.side - 1;
     final regions = <Region>[];
     for (final rings in entry.value as List) {
@@ -1110,10 +1135,7 @@ Future<void> loadColoringPages() async {
       }
       regions.add(Region(path));
     }
-    pages.add(
-      ColoringPage(entry.key, '', regions, tile: tile),
-    );
+    pages.add(ColoringPage(entry.key, '', regions, tile: tile));
   }
-  savedColoringPages = Map.unmodifiable({for (final p in pages) p.name: p});
-  coloringPages = List.unmodifiable(pages.where((p) => p.name != 'Sea turtle'));
+  return pages;
 }

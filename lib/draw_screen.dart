@@ -141,9 +141,7 @@ class _DrawScreenState extends State<DrawScreen> {
     );
     if (mode == null || !mounted) return;
     if (mode == _Mode.study) {
-      final finished = await Navigator.push<bool>(context,
-          MaterialPageRoute(builder: (_) => LineStudy(g, allowTrace: false)));
-      if (mounted && finished == true) await _finishLesson(g);
+      await _showStudy(g);
       return;
     }
     await _startGuide(g, paper: mode == _Mode.paper);
@@ -211,6 +209,20 @@ class _DrawScreenState extends State<DrawScreen> {
               return Column(
                 children: [
                   _topBar(),
+                  if (_guide == null && guidesByPicture[c.page?.name] != null)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Row(children: [
+                          Expanded(
+                              child: Text(c.page!.name,
+                                  style: studioTitle.copyWith(fontSize: 19))),
+                          TextButton.icon(
+                              onPressed: () =>
+                                  _showStudy(guidesByPicture[c.page!.name]!),
+                              icon:
+                                  const Icon(Icons.play_circle_outline_rounded),
+                              label: const Text('Drawing guide')),
+                        ])),
                   if (_guide != null && !wide)
                     _guidePanel(screen)
                   else if (!wide && _showDaily) ...[
@@ -384,6 +396,12 @@ class _DrawScreenState extends State<DrawScreen> {
     if (sound.enabled) speech.speak(line);
   }
 
+  Future<void> _showStudy(DrawingGuide g) async {
+    final finished = await Navigator.push<bool>(context,
+        MaterialPageRoute(builder: (_) => LineStudy(g, allowTrace: false)));
+    if (mounted && finished == true) await _finishLesson(g);
+  }
+
   Future<void> _selectPage(ColoringPage? page) async {
     if ((c.canUndo || c.canRedo) && !await _confirmClear()) return;
     if (!mounted) return;
@@ -486,6 +504,10 @@ class _DrawScreenState extends State<DrawScreen> {
                       ])),
                       ColoringGallery(
                           includeBlank: true,
+                          onGuide: (g) {
+                            Navigator.pop(ctx);
+                            _showStudy(g);
+                          },
                           onSelected: (page) {
                             Navigator.pop(ctx);
                             _selectPage(page);

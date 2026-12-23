@@ -22,17 +22,19 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
-All 41 drawings have four illustrated line drawing stages with zoom, optional narration and a final self-check. The paths are Pencil Studio (4), Nature (7), Things (9), Animals (12) and Scenery (9). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for temporary on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks compare strokes with the current guide and highlight missed areas. They do not assess paper drawings. Sketchbook and the paths share progress.
+All 62 pictures have a Guide button in the gallery. Open any lesson directly, or use Drawing guide on an active coloring page to study without losing your work. Tap the reference thumbnail to zoom in and compare. Saved pictures retain their original outlines and fill regions.
+
+All 64 lessons have four illustrated line drawing stages with zoom, optional narration and a final self-check. The paths are Pencil Studio (4), Nature (13), Things (12), Animals (26) and Scenery (9). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for temporary on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks compare strokes with the current guide and highlight missed areas. They do not assess paper drawings. Sketchbook and the paths share progress.
 
 - Draw with finger/mouse: a fine pencil and 3 brush sizes, 5 graphite tones, 10 colors, rainbow brush
 - Eraser (erases strokes only, never the coloring page)
 - Stamps (emoji) - tap to place
 - 62 outline coloring pictures with tap-to-fill areas from Home or Sketchbook → Pictures → Color a picture
-- Learn to draw with 41 animated lessons in five tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
+- Learn to draw with 64 animated lessons in five tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
 - Scenery includes nine guided landscapes with matching coloring pages. Start with Ocean sunset and move on to Peaks.
 - Pencil Studio introduces shadow (Sphere), contour (Pear), texture (Eye), and symmetry (Fox). The home card suggests the first unfinished study. Each study ends with a question to help learners check their work.
 - Read-aloud: a speaker button reads each lesson step (flutter_tts; also auto-reads when Sounds and voice is on)
-- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/41" (shared_preferences)
+- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/64" (shared_preferences)
 - Daily drawing: on an empty canvas a card shows "Today's drawing" (one lesson per calendar day, same on every device, no internet). Finishing it shows ⭐ Done today and builds a "🔥 n days in a row" streak (shown from 2 days). Day entries are stored as `day:YYYY-MM-DD` in the same progress set as lesson stickers
 - Undo, redo, clear (with "Start over?" confirm)
 - Autosave: your drawing is still there next launch (shared_preferences)
@@ -46,7 +48,7 @@ All 41 drawings have four illustrated line drawing stages with zoom, optional na
 - `lib/drawing_store.dart` - storage interface + shared_preferences impl
 - `lib/pages.dart` - outline sheets, tap regions and legacy pages for saved drawings
 - `lib/daily.dart` - pick today's lesson by date, day keys, streak
-- `lib/guides.dart`, `lib/pencil_course.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
+- `lib/guides.dart`, `lib/picture_guides.dart`, `lib/pencil_course.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
 - `lib/board_painter.dart` - CustomPainter (paper, fills, strokes layer, outlines)
 - `lib/draw_screen.dart` - UI
 - `lib/parental_gate.dart`, `lib/sound_service.dart`, `lib/speech_service.dart`, `lib/save_png_*.dart`
