@@ -70,7 +70,8 @@ class DrawingController extends ChangeNotifier {
   String encode() => jsonEncode({
         'v': saveVersion,
         'page': page?.name,
-        if (page?.tile != null) 'art': 'graphite-1',
+        if (page?.tile != null)
+          'art': page!.tile!.original ? 'graphite-1' : 'outline-2',
         'ops': [for (final op in ops) op.toJson()],
       });
 
@@ -91,8 +92,11 @@ class DrawingController extends ChangeNotifier {
     final map = jsonDecode(raw) as Map<String, dynamic>;
     final pageName = map['page'] as String?;
     ColoringPage? p;
-    final library =
-        map['art'] == 'graphite-1' ? savedColoringPages.values : legacyPages;
+    final library = switch (map['art']) {
+      'graphite-1' => originalColoringPages.values,
+      'outline-2' => savedColoringPages.values,
+      _ => legacyPages,
+    };
     for (final candidate in library) {
       if (candidate.name == pageName) p = candidate;
     }

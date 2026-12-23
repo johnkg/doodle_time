@@ -47,13 +47,13 @@ class _StudioState extends State<Studio> {
 
   Widget preview(int i) {
     final guide = lessons[i];
-    final name = guide.name == 'Sailboat' ? 'Boat' : guide.name;
+    final name = pictureName(guide);
     final tile = coloringPages.where((p) => p.name == name).firstOrNull?.tile;
     return tile == null ? StudyArt(guide) : ColoringPreview(tile);
   }
 
   Future<void> choosePicture() async {
-    final page = await showModalBottomSheet<ColoringPage>(
+    final selection = await showModalBottomSheet<Object>(
         context: context,
         useSafeArea: true,
         isScrollControlled: true,
@@ -72,9 +72,12 @@ class _StudioState extends State<Studio> {
                   ]),
                   Expanded(
                       child: ColoringGallery(
+                          onGuide: (g) => Navigator.pop(ctx, g),
                           onSelected: (p) => Navigator.pop(ctx, p))),
                 ]))));
-    if (mounted && page != null) await sketch(null, page);
+    if (!mounted) return;
+    if (selection is DrawingGuide) await study(selection);
+    if (selection is ColoringPage) await sketch(null, selection);
   }
 
   Widget selector() => LayoutBuilder(builder: (context, box) {
@@ -136,7 +139,9 @@ class _StudioState extends State<Studio> {
                                       Padding(
                                           padding:
                                               const EdgeInsets.only(left: 5),
-                                          child: ClipOval(
+                                          child: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
                                               child: ColoredBox(
                                                   color: Colors.white,
                                                   child: SizedBox.square(
@@ -159,7 +164,10 @@ class _StudioState extends State<Studio> {
                 Text('Finish ${lessons[i - 1].name} to open this study.')));
       return;
     }
-    final g = lessons[i];
+    await study(lessons[i]);
+  }
+
+  Future<void> study(DrawingGuide g) async {
     final finished = await Navigator.push<bool>(
         context, MaterialPageRoute(builder: (_) => LineStudy(g)));
     if (!mounted || finished == null) return;

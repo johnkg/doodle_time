@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'coloring_gallery.dart';
+import 'pages.dart';
 import 'guide_painter.dart';
 import 'guides.dart';
 import 'lesson_practice.dart';
@@ -24,6 +26,7 @@ class _LineStudyState extends State<LineStudy>
   late final AnimationController demo = AnimationController(vsync: this);
   int step = 0;
   int? pointer;
+  bool narrate = false;
   bool drawing = false, paper = false, slow = false, hints = true;
   PracticeCheck? check;
   String? feedback;
@@ -41,6 +44,7 @@ class _LineStudyState extends State<LineStudy>
     final ms = (2200 + 400 * current.shapes.length).clamp(3000, 8500);
     demo.duration = Duration(milliseconds: ms * (slow ? 2 : 1));
     demo.forward(from: resume ? demo.value : 0);
+    if (narrate && !resume) voice.speak(current.text);
   }
 
   @override
@@ -124,7 +128,8 @@ class _LineStudyState extends State<LineStudy>
           animation: demo,
           builder: (_, child) => CustomPaint(
                 size: Size.infinite,
-                painter: GuidePreviewPainter(guide, step, progress: demo.value),
+                painter: GuidePreviewPainter(guide, step,
+                    progress: demo.value, pencil: true),
               )));
 
   Widget controls() => drawing
@@ -227,26 +232,95 @@ class _LineStudyState extends State<LineStudy>
     return 'Watch the new strokes. Replay or slow them down when you need to.';
   }
 
+  Widget reference() {
+    final tile = savedColoringPages[pictureName(guide)]?.tile;
+    return tile == null ? StudyArt(widget.guide) : ColoringPreview(tile);
+  }
+
+  Future<void> compare() async {
+    final resume = demo.isAnimating;
+    demo.stop();
+    voice.dispose();
+    await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              backgroundColor: Colors.white,
+              scrollable: true,
+              title: Text(guide.name, style: studioTitle),
+              content: SizedBox(
+                  width: 440,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    AspectRatio(
+                        aspectRatio: 1,
+                        child:
+                            InteractiveViewer(maxScale: 5, child: reference())),
+                    const SizedBox(height: 10),
+                    Text(
+                        studioChecks[guide.name] ??
+                            'Look for the largest shape first. Where does it sit in the picture?',
+                        style:
+                            const TextStyle(color: studioAccent, fontSize: 16)),
+                  ])),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Back to lesson'))
+              ],
+            ));
+    if (mounted && resume) play(resume: true);
+  }
+
   Widget panel() => SingleChildScrollView(
       key: ValueKey((step, drawing, paper)),
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
+          Tooltip(
+              message: 'View reference',
+              child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                      onTap: compare,
+                      child: SizedBox.square(
+                          dimension: 62,
+                          child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: reference()))))),
+          const SizedBox(width: 12),
           Expanded(
-              child: Text('STEP ${step + 1} OF ${guide.steps.length}',
-                  style: studioLabel)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text('STEP ${step + 1} OF ${guide.steps.length}',
+                    style: studioLabel),
+                const SizedBox(height: 4),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                        drawing
+                            ? 'Your turn'
+                            : paper
+                                ? 'Draw on paper'
+                                : 'Watch closely',
+                        style: studioTitle))
+              ])),
           IconButton(
-              tooltip: 'Read aloud',
-              onPressed: () => voice.speak('${current.text} $prompt'),
-              icon: const Icon(Icons.volume_up_outlined, color: studioAccent)),
+              tooltip: narrate ? 'Mute coach' : 'Read aloud',
+              isSelected: narrate,
+              onPressed: () {
+                setState(() => narrate = !narrate);
+                if (narrate) {
+                  voice.speak(current.text);
+                } else {
+                  voice.dispose();
+                }
+              },
+              icon: Icon(
+                  narrate ? Icons.volume_up_rounded : Icons.volume_off_outlined,
+                  color: studioAccent)),
         ]),
-        Text(
-            drawing
-                ? 'Your turn'
-                : paper
-                    ? 'Draw on paper'
-                    : 'Watch closely',
-            style: studioTitle),
         const SizedBox(height: 6),
         Text(current.text,
             style:
@@ -329,6 +403,7 @@ class _LineStudyState extends State<LineStudy>
                                   setState(() {
                                     check = PracticeCheck(current);
                                     feedback = check!.evaluate(marks);
+                                    if (narrate) voice.speak(feedback!);
                                   });
                                 },
                   child: Text(

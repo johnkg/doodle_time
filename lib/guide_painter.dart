@@ -9,9 +9,11 @@ import 'guides.dart';
 /// of this step is bright orange so a child sees exactly what to add. The
 /// last step shows the finished sketch: helper lines rubbed out, all pencil.
 class GuidePreviewPainter extends CustomPainter {
-  GuidePreviewPainter(this.guide, this.step, {this.progress = 1});
+  GuidePreviewPainter(this.guide, this.step,
+      {this.progress = 1, this.pencil = false});
 
   final double progress;
+  final bool pencil;
 
   final DrawingGuide guide;
   final int step;
@@ -68,12 +70,14 @@ class GuidePreviewPainter extends CustomPainter {
     canvas.scale(s);
     final last = math.min(step, guide.steps.length - 1);
     final finished = last == guide.steps.length - 1;
+    Offset? cursor;
     for (final kind in _layers) {
       if (kind == GuideKind.guide && finished) continue;
       for (int i = 0; i <= last; i++) {
         // The finished picture is all pencil, like the last panel of a
         // drawing book page.
-        final paint = _paint(kind, i == last && !finished);
+        final paint =
+            _paint(kind, i == last && (!finished || (pencil && progress < 1)));
         final shapes = guide.steps[i].shapes;
         for (final (index, shape) in shapes.indexed) {
           if (shape.kind != kind) continue;
@@ -84,7 +88,8 @@ class GuidePreviewPainter extends CustomPainter {
             if (shape.fill) {
               canvas.drawPath(
                 shape.path,
-                paint..color = paint.color.withValues(alpha: fraction),
+                _paint(kind, true)
+                  ..color = paint.color.withValues(alpha: fraction),
               );
             } else {
               final metrics = shape.path.computeMetrics().toList();
@@ -98,6 +103,7 @@ class GuidePreviewPainter extends CustomPainter {
                 if (t < 1) {
                   final tip = metric.getTangentForOffset(metric.length * t);
                   if (tip != null) {
+                    cursor = tip.position;
                     canvas.drawCircle(
                       tip.position,
                       1.55,
@@ -111,10 +117,44 @@ class GuidePreviewPainter extends CustomPainter {
         }
       }
     }
+    if (pencil && cursor != null && progress < 1) {
+      canvas.save();
+      canvas.translate(cursor.dx, cursor.dy);
+      canvas.rotate(cursor.dx > 79 ? -.67 : .67);
+      if (cursor.dy < 18) canvas.rotate(math.pi);
+      final brush = Paint();
+      final wood = Path()
+        ..moveTo(0, 0)
+        ..lineTo(-1.6, -5)
+        ..lineTo(1.6, -5)
+        ..close();
+      canvas.drawPath(wood, brush..color = const Color(0xffe7bd91));
+      canvas.drawPath(
+          Path()
+            ..moveTo(0, 0)
+            ..lineTo(-.65, -2)
+            ..lineTo(.65, -2)
+            ..close(),
+          brush..color = _pencil);
+      canvas.drawRect(const Rect.fromLTRB(-1.6, -20, 1.6, -5),
+          brush..color = const Color(0xff007869));
+      canvas.drawRect(const Rect.fromLTRB(-1.25, -20, -.45, -5),
+          brush..color = const Color(0xff46b7a8));
+      canvas.drawRect(const Rect.fromLTRB(-1.6, -21.6, 1.6, -20),
+          brush..color = const Color(0xffd5b26d));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(const Rect.fromLTRB(-1.6, -24, 1.6, -21.6),
+              const Radius.circular(.6)),
+          brush..color = const Color(0xffde8768));
+      canvas.restore();
+    }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant GuidePreviewPainter old) =>
-      old.guide != guide || old.step != step || old.progress != progress;
+      old.pencil != pencil ||
+      old.guide != guide ||
+      old.step != step ||
+      old.progress != progress;
 }

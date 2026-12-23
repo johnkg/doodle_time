@@ -100,6 +100,45 @@ void main() {
     expect(find.text('Drawing library'), findsNothing);
   });
 
+  test('each visible picture has a dedicated guide', () {
+    expect(drawingGuides, hasLength(64));
+    expect(
+        studioChecks.keys, unorderedEquals(drawingGuides.map((g) => g.name)));
+    expect(guidesByPicture, hasLength(drawingGuides.length));
+    for (final page in coloringPages) {
+      expect(guidesByPicture[page.name], isNotNull, reason: page.name);
+    }
+    expect(guidesByPicture['Boat']?.name, 'Sailboat');
+  });
+
+  test('old scenery keeps its original sheet and fills after saving', () {
+    final c = DrawingController()
+      ..decode(
+          '{"v":2,"art":"graphite-1","page":"Ocean sunset","ops":[{"t":"f","i":1,"c":4278190080}]}');
+    final restored = DrawingController()..decode(c.encode());
+    expect(restored.page!.tile!.asset, endsWith('7-v1.png'));
+    expect(restored.ops.single, isA<FillOp>());
+    expect(savedColoringPages['Ocean sunset']!.tile!.asset, endsWith('/7.png'));
+    restored.dispose();
+    c.dispose();
+  });
+
+  testWidgets('gallery guides open directly and show a reference',
+      (tester) async {
+    await tester.pumpWidget(const KidsDrawApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Color a picture'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guide').first);
+    await tester.pumpAndSettle();
+    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    await tester.tap(find.byTooltip('View reference'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Back to lesson'));
+    await tester.pumpAndSettle();
+    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+  });
+
   test('only one turtle is listed and retired turtle drawings still restore',
       () {
     expect(
@@ -137,6 +176,19 @@ void main() {
     await tester.tap(find.text('Ocean sunset'));
     await tester.pumpAndSettle();
     expect(find.text('Fill'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('canvas')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Drawing guide'));
+    await tester.pumpAndSettle();
+    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(
+        tester
+            .widget<IconButton>(
+                find.widgetWithIcon(IconButton, Icons.undo_rounded))
+            .onPressed,
+        isNotNull);
   });
 
   test('Peaks remains replayable for returning artists', () {
