@@ -5,6 +5,9 @@ import 'pages.dart';
 import 'guide_painter.dart';
 import 'guides.dart';
 import 'lesson_practice.dart';
+import 'drawing_controller.dart';
+import 'models.dart';
+import 'portfolio.dart';
 import 'line_study.dart';
 import 'speech_service.dart';
 import 'studio_style.dart';
@@ -112,12 +115,49 @@ class _LineStudyState extends State<LineStudy>
     });
   }
 
-  void advance() {
-    if (last) {
-      Navigator.pop(context, true);
-    } else {
+  bool saving = false;
+  Future<void> advance() async {
+    if (!last) {
       change(step + 1);
+      return;
     }
+    if (saving) return;
+    saving = true;
+    // Practice is in the same square coordinate space at every zoom.
+    // Only archive the artist's own marks, leaving out construction strokes.
+    final work = DrawingController()..aspect = 1;
+    for (final (i, lines) in strokes.indexed) {
+      if (guide.steps[i].shapes
+          .every((shape) => shape.kind == GuideKind.guide)) {
+        continue;
+      }
+      for (final points in lines) {
+        if (points.isEmpty) continue;
+        final op = StrokeOp(
+            color: studioInk,
+            width: 2.72,
+            paperWidth: 400,
+            rainbow: false,
+            erase: false,
+            first: points.first / 100);
+        op.points.addAll(points.skip(1).map((p) => p / 100));
+        work.ops.add(op);
+      }
+    }
+    if (work.canUndo) {
+      try {
+        await Portfolio.add(
+            Artwork(guide.name, work.encode(), 1, true, DateTime.now(), null));
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text(
+                  'Drawing could not be saved. Check your device storage.')));
+        }
+      }
+    }
+    work.dispose();
+    if (mounted) Navigator.pop(context, true);
   }
 
   void edit(VoidCallback update) {

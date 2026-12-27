@@ -18,37 +18,47 @@ class ColoringGallery extends StatefulWidget {
 }
 
 class _ColoringGalleryState extends State<ColoringGallery> {
-  bool scenery = false;
+  String category = 'All pictures';
   @override
   Widget build(BuildContext context) {
-    final pictures = scenery
-        ? [
-            for (final guide in sceneryCourse)
-              coloringPages.firstWhere((page) => page.name == guide.name)
-          ]
-        : coloringPages;
+    final groups = <String, List<ColoringPage>>{'All pictures': coloringPages};
+    for (final name in [
+      'Scenery',
+      'Portraits',
+      'Animals',
+      'Nature',
+      'Things',
+      'Pencil studio'
+    ]) {
+      final track = lessonTracks.firstWhere((t) => t.name == name);
+      groups[name] = [
+        for (final g in track.guides)
+          if (savedColoringPages[pictureName(g)] case final page?) page
+      ];
+    }
+    final pictures = groups[category]!;
     return Column(children: [
       Align(
           alignment: Alignment.centerLeft,
-          child: FittedBox(
-              fit: BoxFit.scaleDown,
+          child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               child: Row(children: [
-                ChoiceChip(
-                    label: const Text('All pictures'),
-                    selected: !scenery,
-                    onSelected: (_) => setState(() => scenery = false)),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                    label: Text('Scenery · ${sceneryCourse.length}'),
-                    selected: scenery,
-                    onSelected: (_) => setState(() => scenery = true)),
+                for (final name in groups.keys)
+                  Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                          label: Text(name == 'All pictures'
+                              ? name
+                              : '$name · ${groups[name]!.length}'),
+                          selected: category == name,
+                          onSelected: (_) => setState(() => category = name))),
               ]))),
       Expanded(
           child: GridView.builder(
-              key: ValueKey(scenery),
+              key: ValueKey(category),
               padding: const EdgeInsets.symmetric(vertical: 16),
-              itemCount:
-                  pictures.length + (widget.includeBlank && !scenery ? 1 : 0),
+              itemCount: pictures.length +
+                  (widget.includeBlank && category == 'All pictures' ? 1 : 0),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 154,
                   childAspectRatio: 0.69,

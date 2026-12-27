@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import 'board_painter.dart';
+import 'paper_gestures.dart';
+import 'portfolio.dart';
 import 'coloring_gallery.dart';
 import 'daily.dart';
 import 'drawing_controller.dart';
@@ -56,7 +58,8 @@ class _DrawScreenState extends State<DrawScreen> {
   final SoundService sound = SoundService();
   final SpeechService speech = SpeechService();
   final GlobalKey _boardKey = GlobalKey();
-  int? _pointer;
+  bool _full = false;
+  double _opacity = .27;
   DrawingGuide? _guide;
   int _step = 0;
   int _replay = 0;
@@ -206,6 +209,27 @@ class _DrawScreenState extends State<DrawScreen> {
                   screen.width >= 900 && screen.width >= screen.height * 1.2;
               final sideLesson = wide && (_guide != null || c.page == null);
               if (_guide != null && _paper) return _paperLesson(screen, wide);
+              if (_full) {
+                return Stack(fit: StackFit.expand, children: [
+                  _canvas(),
+                  Positioned(
+                      top: 10,
+                      right: 18,
+                      child: Material(
+                          color: studioPaper,
+                          borderRadius: BorderRadius.circular(28),
+                          child: Row(children: [
+                            IconButton(
+                                tooltip: 'Undo',
+                                onPressed: c.canUndo ? c.undo : null,
+                                icon: const Icon(Icons.undo)),
+                            IconButton(
+                                tooltip: 'Exit full screen',
+                                onPressed: () => setState(() => _full = false),
+                                icon: const Icon(Icons.fullscreen_exit))
+                          ])))
+                ]);
+              }
               return Column(
                 children: [
                   _topBar(),
@@ -257,7 +281,7 @@ class _DrawScreenState extends State<DrawScreen> {
   // ---- top bar ------------------------------------------------------------
 
   Widget _topBar() {
-    final compact = MediaQuery.sizeOf(context).width < 660;
+    final compact = MediaQuery.sizeOf(context).width < 940;
     Widget action(String label, IconData icon, VoidCallback? onTap) => compact
         ? IconButton(
             constraints: const BoxConstraints.tightFor(width: 42, height: 48),
@@ -279,10 +303,15 @@ class _DrawScreenState extends State<DrawScreen> {
               icon: const Icon(Icons.arrow_back_rounded, color: studioInk),
               onPressed: () => Navigator.pop(context)),
           Expanded(
-              child: Text('Sketchbook',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: studioTitle.copyWith(fontSize: compact ? 18 : 22))),
+              child: FittedBox(
+                  alignment: Alignment.centerLeft,
+                  fit: BoxFit.scaleDown,
+                  child: Text('Sketchbook',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          studioTitle.copyWith(fontSize: compact ? 18 : 22)))),
+          action('My drawings', Icons.collections_outlined, _organize),
           action('Pictures', Icons.auto_stories_outlined, _pickPage),
           action('Undo', Icons.undo_rounded, c.canUndo ? c.undo : null),
           action('Redo', Icons.redo_rounded, c.canRedo ? c.redo : null),
@@ -296,6 +325,102 @@ class _DrawScreenState extends State<DrawScreen> {
                   : null),
           action('Grown-ups', Icons.lock_outline, _grownUps),
         ]));
+  }
+
+  String? _artTitle;
+  String? _lastArchive;
+  Future<bool> _keep(bool finished, {bool automatic = false}) async {
+    if (c.ops.isEmpty) return true;
+    final size = _boardKey.currentContext?.size;
+    if (!finished && automatic && _lastArchive == c.encode()) return true;
+    final a = Artwork(
+        _guide?.name ?? c.page?.name ?? _artTitle ?? 'Free sketch',
+        c.encode(),
+        c.aspect ?? size?.aspectRatio ?? 1,
+        finished,
+        DateTime.now(),
+        _guide == null || _paper ? null : _step);
+    try {
+      await Portfolio.add(a);
+      _lastArchive = a.data;
+      if (!automatic && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Saved in My drawings')));
+      }
+      return true;
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Could not save. Check your device storage.')));
+      }
+      return false;
+    }
+  }
+
+  Future<void> _gallery() async {
+    List<Artwork> items;
+    try {
+      items = await Portfolio.read();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Local storage is unavailable.')));
+      }
+      return;
+    }
+    if (!mounted) return;
+    final a = await Navigator.push<Artwork>(
+        context, MaterialPageRoute(builder: (_) => MyGallery(items)));
+    if (!mounted || a == null) return;
+    if (c.canUndo &&
+        c.encode() != a.data &&
+        !await _keep(false, automatic: true)) {
+      return;
+    }
+    if (!mounted) return;
+    c.decode(a.data);
+    c.aspect = a.aspect;
+    setState(() {
+      _colors = c.page != null;
+      _artTitle = a.title;
+      _guide = a.step == null
+          ? null
+          : drawingGuides.where((g) => g.name == a.title).firstOrNull;
+      _step = a.step ?? 0;
+      _trace = _guide != null;
+      _hasLessonCanvas = _trace;
+      _paper = false;
+    });
+    await c.saveNow();
+  }
+
+  void _organize() {
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => SafeArea(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                  leading: const Icon(Icons.collections_outlined),
+                  title: const Text('My drawings'),
+                  subtitle: const Text('Resume, replay, compare or export'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _gallery();
+                  }),
+              for (final complete in [false, true])
+                ListTile(
+                    leading: Icon(complete
+                        ? Icons.check_circle_outline
+                        : Icons.bookmark_border),
+                    title:
+                        Text(complete ? 'Save finished drawing' : 'Save draft'),
+                    enabled: c.canUndo,
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      _keep(complete);
+                    }),
+            ])));
   }
 
   Future<void> _grownUps() async {
@@ -369,6 +494,9 @@ class _DrawScreenState extends State<DrawScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Start over? 🧹', style: TextStyle(fontSize: 28)),
+        content: c.canUndo
+            ? const Text('Your drawing will be kept in My drawings.')
+            : null,
         actionsAlignment: MainAxisAlignment.spaceEvenly,
         actions: [
           FilledButton.tonal(
@@ -384,7 +512,10 @@ class _DrawScreenState extends State<DrawScreen> {
         ],
       ),
     );
-    return yes == true;
+    if (yes != true) return false;
+    if (c.canUndo && !await _keep(false, automatic: true)) return false;
+    _artTitle = null;
+    return true;
   }
 
   /// A locked lesson was tapped: say which lesson opens it.
@@ -875,6 +1006,11 @@ class _DrawScreenState extends State<DrawScreen> {
   }
 
   Future<void> _finishLesson(DrawingGuide g) async {
+    if (!_paper && _guide == g && c.canUndo) {
+      await _keep(true, automatic: true);
+      if (!mounted) return;
+      _artTitle = g.name;
+    }
     final isNew = !_done.contains(g.name);
     final next = lessonAfter(g);
     final opensNext = next != null && isNew && !_done.contains(unlockAllKey);
@@ -968,71 +1104,85 @@ class _DrawScreenState extends State<DrawScreen> {
   Widget _canvas() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: DecoratedBox(
-        key: const ValueKey('canvas'),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xffdae5e3)),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(21),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final size = box.biggest;
-              return Listener(
-                behavior: HitTestBehavior.opaque,
-                onPointerDown: (e) {
-                  if (_pointer != null) return;
-                  _pointer = e.pointer;
-                  final before = c.ops.length;
-                  c.pointerDown(e.localPosition, size);
-                  if (c.ops.length > before) {
-                    // Stamps and fills add an op immediately.
-                    sound.play(c.tool == Tool.fill ? 'fill.wav' : 'pop.wav');
-                  }
-                },
-                onPointerMove: (e) {
-                  if (e.pointer != _pointer) return;
-                  c.pointerMove(e.localPosition, size);
-                },
-                onPointerUp: (e) {
-                  if (e.pointer != _pointer) return;
-                  _pointer = null;
-                  c.pointerUp();
-                },
-                onPointerCancel: (e) {
-                  if (e.pointer != _pointer) return;
-                  _pointer = null;
-                  c.pointerUp();
-                },
-                child: Stack(fit: StackFit.expand, children: [
-                  RepaintBoundary(
-                    key: _boardKey,
-                    child: c.page?.tile == null
-                        ? CustomPaint(size: size, painter: BoardPainter(c))
-                        : ColoringSheet(
-                            tile: c.page!.tile!,
-                            builder: (image) => CustomPaint(
-                                size: size,
-                                painter: BoardPainter(c, sheet: image))),
-                  ),
-                  if (_guide != null && _trace)
-                    IgnorePointer(
-                        child: Opacity(
-                            opacity: 0.27,
-                            child: CustomPaint(
-                                painter: GuidePreviewPainter(_guide!, _step)))),
-                ]),
-              );
-            },
-          ),
-        ),
-      ),
+      child: LayoutBuilder(
+          builder: (context, constraints) => Align(
+              alignment: _guide == null && c.page == null && !_full
+                  ? Alignment.bottomCenter
+                  : Alignment.center,
+              child: AspectRatio(
+                  aspectRatio: c.aspect ?? constraints.biggest.aspectRatio,
+                  child: DecoratedBox(
+                    key: const ValueKey('canvas'),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(color: const Color(0xffdae5e3)),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(21),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          final size = box.biggest;
+                          c.graphite = !_colors;
+                          return PaperGestures(
+                            controller: c,
+                            key: ValueKey((c.page, _guide)),
+                            onTapTool: () => sound.play(
+                                c.tool == Tool.fill ? 'fill.wav' : 'pop.wav'),
+                            child: Stack(fit: StackFit.expand, children: [
+                              RepaintBoundary(
+                                key: _boardKey,
+                                child: c.page?.tile == null
+                                    ? CustomPaint(
+                                        size: size, painter: BoardPainter(c))
+                                    : ColoringSheet(
+                                        tile: c.page!.tile!,
+                                        builder: (image) => CustomPaint(
+                                            size: size,
+                                            painter:
+                                                BoardPainter(c, sheet: image))),
+                              ),
+                              if (_guide != null && _trace)
+                                IgnorePointer(
+                                    child: Opacity(
+                                        opacity: _opacity,
+                                        child: CustomPaint(
+                                            painter: GuidePreviewPainter(
+                                                _guide!, _step)))),
+                            ]),
+                          );
+                        },
+                      ),
+                    ),
+                  )))),
     );
   }
 
   // ---- bottom panel -------------------------------------------------------
+
+  void _opacityControls() {
+    showModalBottomSheet<void>(
+        context: context,
+        builder: (_) => StatefulBuilder(
+            builder: (_, refresh) => SafeArea(
+                child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text('Tracing opacity · ${(_opacity * 100).round()}%',
+                          style: studioTitle.copyWith(fontSize: 20)),
+                      Slider(
+                          value: _opacity,
+                          onChanged: (v) {
+                            setState(() {
+                              _trace = true;
+                              _opacity = v;
+                            });
+                            refresh(() {});
+                          }),
+                      const Text(
+                          'Pinch with two fingers to zoom and move the paper.'),
+                    ])))));
+  }
 
   Widget _bottomPanel() {
     return Container(
@@ -1050,6 +1200,22 @@ class _DrawScreenState extends State<DrawScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                IconButton(
+                    tooltip: 'Full screen',
+                    icon: const Icon(Icons.fullscreen),
+                    onPressed: () => setState(() => _full = true)),
+                if (_guide != null)
+                  IconButton(
+                      tooltip: 'Tracing opacity',
+                      icon: const Icon(Icons.opacity),
+                      onPressed: _opacityControls),
+                if (c.page != null)
+                  _ToolButton(
+                    icon: Icons.format_color_fill,
+                    label: 'Fill',
+                    selected: c.tool == Tool.fill,
+                    onTap: () => c.setTool(Tool.fill),
+                  ),
                 _ToolButton(
                   icon: Icons.edit_outlined,
                   label: 'Pencil',
@@ -1062,19 +1228,22 @@ class _DrawScreenState extends State<DrawScreen> {
                   selected: c.tool == Tool.eraser,
                   onTap: () => c.setTool(Tool.eraser),
                 ),
+                for (final item in [
+                  (Tool.shade, Icons.gradient, 'Shade'),
+                  (Tool.blend, Icons.blur_on, 'Blend'),
+                  (Tool.lift, Icons.blur_circular, 'Soft erase')
+                ])
+                  _ToolButton(
+                      icon: item.$2,
+                      label: item.$3,
+                      selected: c.tool == item.$1,
+                      onTap: () => c.setTool(item.$1)),
                 _ToolButton(
                   icon: Icons.emoji_emotions_outlined,
                   label: 'Stamp',
                   selected: c.tool == Tool.stamp,
                   onTap: () => c.setTool(Tool.stamp),
                 ),
-                if (c.page != null)
-                  _ToolButton(
-                    icon: Icons.format_color_fill,
-                    label: 'Fill',
-                    selected: c.tool == Tool.fill,
-                    onTap: () => c.setTool(Tool.fill),
-                  ),
                 const SizedBox(width: 4),
                 for (final s in [2.0, ...kBrushSizes])
                   _SizeDot(

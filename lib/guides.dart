@@ -206,6 +206,62 @@ Path _hatchPath(Path area, double angle, double gap, int seed) {
   return out;
 }
 
+final _wildlife = [
+  DrawingGuide.picture('Tiger cub', '✏️', 3),
+  DrawingGuide.picture('Squirrel', '✏️', 2),
+  DrawingGuide.picture('Stag', '✏️', 3),
+  DrawingGuide.picture('Flamingo', '✏️', 2),
+  DrawingGuide.picture('Toucan', '✏️', 2),
+  DrawingGuide.picture('Bear', '✏️', 2),
+  DrawingGuide.picture('Koala', '✏️', 2),
+  DrawingGuide.picture('Dragonfly', '✏️', 2),
+  DrawingGuide.picture('Kingfisher', '✏️', 3),
+];
+final _botanical = [
+  DrawingGuide.picture('Daffodil', '✏️', 2),
+  DrawingGuide.picture('Water lily', '✏️', 2),
+  DrawingGuide.picture('Orchid', '✏️', 2),
+  DrawingGuide.picture('Magnolia', '✏️', 3),
+  DrawingGuide.picture('Poppy', '✏️', 2),
+  DrawingGuide.picture('Cactus pot', '✏️', 1),
+  DrawingGuide.picture('Cherries', '✏️', 1),
+  DrawingGuide.picture('Lemon', '✏️', 1),
+  DrawingGuide.picture('Pine cone', '✏️', 2),
+];
+final _landscapes = [
+  DrawingGuide.picture('Beach parasol', '✏️', 2),
+  DrawingGuide.picture('Forest cabin', '✏️', 3),
+  DrawingGuide.picture('City skyline', '✏️', 3),
+  DrawingGuide.picture('Stone bridge', '✏️', 3),
+  DrawingGuide.picture('Windmill', '✏️', 3),
+  DrawingGuide.picture('Cliff falls', '✏️', 3),
+  DrawingGuide.picture('Palm island', '✏️', 2),
+  DrawingGuide.picture('Snow village', '✏️', 3),
+  DrawingGuide.picture('Fuji garden', '✏️', 3),
+];
+final _portraits = [
+  DrawingGuide.picture('Side braid', '✏️', 3),
+  DrawingGuide.picture('Spectacles', '✏️', 3),
+  DrawingGuide.picture('High bun', '✏️', 3),
+  DrawingGuide.picture('Curls', '✏️', 3),
+  DrawingGuide.picture('Sun hat', '✏️', 3),
+  DrawingGuide.picture('Ball cap', '✏️', 3),
+  DrawingGuide.picture('Short bob', '✏️', 3),
+  DrawingGuide.picture('Profile', '✏️', 3),
+  DrawingGuide.picture('Wavy hair', '✏️', 3),
+];
+final _objects = [
+  DrawingGuide.picture('Camera', '✏️', 2),
+  DrawingGuide.picture('Teapot', '✏️', 2),
+  DrawingGuide.picture('Guitar', '✏️', 2),
+  DrawingGuide.picture('Tall ship', '✏️', 3),
+  DrawingGuide.picture('Biplane', '✏️', 2),
+  DrawingGuide.picture('Bicycle', '✏️', 3),
+  DrawingGuide.picture('Violin', '✏️', 3),
+  DrawingGuide.picture('Hiking boot', '✏️', 2),
+  DrawingGuide.picture('Lantern', '✏️', 2),
+];
+
 final sceneryCourse = [
   DrawingGuide.picture('Ocean sunset', '☀️', 1),
   DrawingGuide.picture('Peaks', '✏️', 2),
@@ -216,6 +272,7 @@ final sceneryCourse = [
   DrawingGuide.picture('Lighthouse', '🏠', 3),
   DrawingGuide.picture('Palm beach', '🌳', 3),
   DrawingGuide.picture('Waterfall', '🌳', 3),
+  ..._landscapes,
 ];
 
 /// Preserve the daily drawing order and saved progress across lesson updates.
@@ -249,7 +306,7 @@ final List<DrawingGuide> drawingGuides = [
   DrawingGuide.picture('Maple leaf', '🌳', 3),
   DrawingGuide.picture('Kite', '✏️', 3),
   DrawingGuide.picture('Whale', '🐟', 3),
-  ...sceneryCourse,
+  ...sceneryCourse.take(9),
   DrawingGuide.picture('Rainbow', '🌈', 1),
   DrawingGuide.picture('Strawberry', '🍎', 1),
   DrawingGuide.picture('Tulip', '🌸', 1),
@@ -273,6 +330,11 @@ final List<DrawingGuide> drawingGuides = [
   DrawingGuide.picture('Horse', '🐾', 3),
   DrawingGuide.picture('Hummingbird', '🐾', 3),
   DrawingGuide.picture('Eagle', '🐾', 3),
+  ..._wildlife,
+  ..._botanical,
+  ..._landscapes,
+  ..._portraits,
+  ..._objects,
 ];
 
 /// A themed chain of lessons. The first lesson is open; finishing one opens
@@ -305,6 +367,7 @@ final List<LessonTrack> lessonTracks = [
     'Rose',
     'Hibiscus',
     'Pineapple',
+    ..._botanical.map((g) => g.name),
   ]),
   LessonTrack('Things', '🏠', [
     'Apple',
@@ -319,6 +382,7 @@ final List<LessonTrack> lessonTracks = [
     'Balloon',
     'Cake',
     'Castle',
+    ..._objects.map((g) => g.name),
   ]),
   LessonTrack('Animals', '🐾', [
     'Fish',
@@ -347,8 +411,10 @@ final List<LessonTrack> lessonTracks = [
     'Horse',
     'Hummingbird',
     'Eagle',
+    ..._wildlife.map((g) => g.name),
   ]),
   LessonTrack('Scenery', '🌳', sceneryCourse.map((g) => g.name).toList()),
+  LessonTrack('Portraits', '✏️', _portraits.map((g) => g.name).toList()),
 ];
 
 String pictureName(DrawingGuide guide) =>

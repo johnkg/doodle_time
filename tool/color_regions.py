@@ -17,6 +17,12 @@ names = [
     'Red panda','Hibiscus','Sea turtle','Horse','Pineapple','Hummingbird','Crab','Eagle','Maple leaf',
     'Ocean sunset','Peaks','Lighthouse','Palm beach','Waterfall','Country road',
     'Moonlit lake','Desert sunset','Evening sail',
+    'Tiger cub','Squirrel','Stag','Flamingo','Toucan','Bear','Koala','Dragonfly','Kingfisher',
+    'Daffodil','Water lily','Orchid','Magnolia','Poppy','Cactus pot','Cherries','Lemon','Pine cone',
+    'Beach parasol','Forest cabin','City skyline','Stone bridge','Windmill','Cliff falls','Palm island','Snow village','Fuji garden',
+    'Side braid','Spectacles','High bun','Curls','Sun hat','Ball cap','Short bob','Profile','Wavy hair',
+    'Camera','Teapot','Guitar','Tall ship','Biplane','Bicycle','Violin','Hiking boot','Lantern',
+
 ]
 
 def regions(gray, name, origin):
@@ -38,6 +44,28 @@ def regions(gray, name, origin):
         'Fox': [[(50,177),(103,205),(145,220),(174,271)],
                 [(360,177),(313,205),(274,220),(246,271)]],
     }
+    # Extend cropped shoulders, open collars and braids to the bottom of
+    # the hit map. This keeps the face, shirt and background separate.
+    hems = {
+        'Side braid': [(14,382),(112,400),(210,399),(227,399),(290,399),(351,397),(395,389)],
+        'Spectacles': [(12,344),(158,372),(194,395),(251,398),(402,350)],
+        'High bun': [(66,401),(180,400),(262,400),(295,400),(367,400)],
+        'Curls': [(16,361),(102,368),(203,406),(297,369),(394,362)],
+        'Sun hat': [(8,393),(187,404),(234,407),(268,405),(409,398)],
+        'Ball cap': [(16,350),(215,406),(232,405),(403,358)],
+        'Short bob': [(14,393),(105,396),(193,400),(224,403),(304,396),(393,392)],
+        'Profile': [(18,359),(145,400),(221,403),(391,348)],
+        'Wavy hair': [(12,397),(105,405),(188,402),(233,404),(269,404),(389,398)],
+    }
+    for x,y in hems.get(name,[]):
+        x+=18
+        y+=18
+        # Snap to real ink rather than leaving a one-pixel leak.
+        ys,xs=np.where(ink[max(0,y-20):y+12,x-14:x+15])
+        if len(xs):
+            k=np.argmin((xs-14)**2+(ys-20)**2)
+            xx,yy=int(xs[k])+x-14,int(ys[k])+y-20
+            cv2.line(blocked,(xx,yy),(xx,len(blocked)),1,4)
     for line in seams.get(name,[]):
         cv2.polylines(blocked,[np.array(line)],False,1,4)
     # Carry the open horizons across the white margins in the tap map.
@@ -53,6 +81,12 @@ def regions(gray, name, origin):
         'Desert sunset': [[(368,1052),(436,1049)],[(800,1056),(884,1056)],[(365,1100),(442,1100)],[(804,1096),(881,1096)]],
         'Evening sail': [[(770,1087),(855,1087)],[(1228,1087),(1310,1087)]],
     }
+    edges.update({
+        'Beach parasol': [[(-25,249),(17,249)],[(394,249),(438,249)],[(-25,284),(16,284)],[(391,363),(438,369)]],
+        'City skyline': [[(810,290),(863,290)],[(1221,277),(1280,277)]],
+        'Cliff falls': [[(805,737),(870,737)],[(1226,743),(1290,743)]],
+        'Palm island': [[(395,1145),(438,1145)],[(-25,1190),(18,1186)]],
+    })
     for line in edges.get(name, []):
         cv2.polylines(blocked,[np.array(line)-origin],False,1,5)
     n, labels, stats, _ = cv2.connectedComponentsWithStats(1-blocked, connectivity=4)
@@ -103,6 +137,8 @@ for sheet in range(len(names) // 9):
         x,y=tile%3*418,tile//3*418
         name=names[9*sheet+tile]
         x,y,right,bottom = boxes.get(name,(x,y,x+418,y+418))
+        if sheet >= 7:
+            boxes[name]=(x,y,right,bottom)
         crop = image[y:bottom,x:right]
         height,width = crop.shape
         size = max(width,height) + (36 if name in boxes else 0)

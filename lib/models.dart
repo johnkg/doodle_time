@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-enum Tool { brush, eraser, stamp, fill }
+enum Tool { brush, eraser, stamp, fill, shade, blend, lift }
 
 double _r(double v) => (v * 10000).round() / 10000;
 
@@ -43,7 +43,15 @@ class StrokeOp extends DrawOp {
     required this.rainbow,
     required this.erase,
     required Offset first,
-  }) : points = [first];
+    this.medium = 'ink',
+    double pressure = 1,
+    this.paperWidth,
+  })  : points = [first],
+        pressure = [pressure];
+
+  final String medium;
+  final double? paperWidth;
+  final List<double> pressure;
 
   final List<Offset> points;
   final Color color;
@@ -59,9 +67,18 @@ class StrokeOp extends DrawOp {
       rainbow: j['r'] as bool,
       erase: j['e'] as bool,
       first: Offset(pts[0], pts[1]),
+      medium: j['m'] as String? ?? 'ink',
+      paperWidth: (j['ref'] as num?)?.toDouble(),
     );
     for (int i = 2; i + 1 < pts.length; i += 2) {
       s.points.add(Offset(pts[i], pts[i + 1]));
+    }
+    if (j['force'] case final List force) {
+      if (force.length == s.points.length) {
+        s.pressure
+          ..clear()
+          ..addAll(force.map((e) => (e as num).toDouble().clamp(.05, 1)));
+      }
     }
     return s;
   }
@@ -69,6 +86,9 @@ class StrokeOp extends DrawOp {
   @override
   Map<String, dynamic> toJson() => {
         't': 's',
+        if (medium != 'ink') 'm': medium,
+        if (paperWidth != null) 'ref': paperWidth,
+        if (pressure.any((f) => f != 1)) 'force': pressure.map(_r).toList(),
         'c': _colorToInt(color),
         'w': width,
         'r': rainbow,
@@ -84,14 +104,17 @@ class StampOp extends DrawOp {
     required this.emoji,
     required this.center,
     required this.size,
+    this.paperWidth,
   });
 
   final String emoji;
   final Offset center; // normalized
+  final double? paperWidth;
   final double size; // logical pixels
 
   factory StampOp.fromJson(Map<String, dynamic> j) => StampOp(
         emoji: j['m'] as String,
+        paperWidth: (j['ref'] as num?)?.toDouble(),
         center: Offset((j['x'] as num).toDouble(), (j['y'] as num).toDouble()),
         size: (j['s'] as num).toDouble(),
       );
@@ -99,6 +122,7 @@ class StampOp extends DrawOp {
   @override
   Map<String, dynamic> toJson() => {
         't': 'p',
+        if (paperWidth != null) 'ref': paperWidth,
         'm': emoji,
         'x': _r(center.dx),
         'y': _r(center.dy),
