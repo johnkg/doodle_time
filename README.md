@@ -24,7 +24,7 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 All 62 pictures have a Guide button in the gallery. Open any lesson directly, or use Drawing guide on an active coloring page to study without losing your work. Tap the reference thumbnail to zoom in and compare. Saved pictures retain their original outlines and fill regions.
 
-All 64 lessons have four illustrated line drawing stages with zoom, optional narration and a final self-check. The paths are Pencil Studio (4), Nature (13), Things (12), Animals (26) and Scenery (9). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for temporary on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks compare strokes with the current guide and highlight missed areas. They do not assess paper drawings. Sketchbook and the paths share progress.
+All 64 lessons have eight illustrated drawing steps with automatic detail zoom, optional narration and a final self-check. The paths are Pencil Studio (4), Nature (13), Things (12), Animals (26) and Scenery (9). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for temporary on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks highlight missing lines and suggest adjustments to size, shape and placement. Coverage measures how much of the guide you reached. Accuracy measures how closely your marks follow it. They do not assess paper drawings. Sketchbook and the paths share progress.
 
 - Draw with finger/mouse: a fine pencil and 3 brush sizes, 5 graphite tones, 10 colors, rainbow brush
 - Eraser (erases strokes only, never the coloring page)
@@ -48,7 +48,7 @@ All 64 lessons have four illustrated line drawing stages with zoom, optional nar
 - `lib/drawing_store.dart` - storage interface + shared_preferences impl
 - `lib/pages.dart` - outline sheets, tap regions and legacy pages for saved drawings
 - `lib/daily.dart` - pick today's lesson by date, day keys, streak
-- `lib/guides.dart`, `lib/picture_guides.dart`, `lib/pencil_course.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
+- `lib/guides.dart`, `lib/pencil_course.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
 - `lib/board_painter.dart` - CustomPainter (paper, fills, strokes layer, outlines)
 - `lib/draw_screen.dart` - UI
 - `lib/parental_gate.dart`, `lib/sound_service.dart`, `lib/speech_service.dart`, `lib/save_png_*.dart`
@@ -57,9 +57,11 @@ All 64 lessons have four illustrated line drawing stages with zoom, optional nar
 
 ## Add a drawing lesson
 
-Add a `_myGuide()` in `lib/guides.dart` returning `DrawingGuide(name, emoji, steps)`. Each `GuideStep` has a short
-instruction and the shapes added in that step (100x100 space; use `_dot` for filled eyes/buttons). Append it to
-`drawingGuides` wrapped as `_lv(level, _myGuide())` (1 easy, 2 medium, 3 harder). Include its name in exactly one lesson track. Keep steps simple: circle, square, triangle, line.
+For each gallery picture, add a `DrawingGuide.picture(name, emoji, level)` to the catalog in `lib/guides.dart` and include its name in one learning path. Keep the existing order for daily drawings. Add a question to `studioChecks` in `lib/pencil_course.dart`.
+
+The first step marks the width and height of the subject. Add the second step in `tool/construction.txt` using the picture name, construction shape and instruction separated by pipes. Use x/y pairs for connected lines or prefix the center and two radii with `o` for an oval or `a` for an upper arch. In `tool/lesson_plans.txt`, follow the picture name with six pipe-separated areas, each with an x/y anchor and a short instruction. All positions use a 100 × 100 square.
+
+Run `python3 tool/lesson_paths.py` after updating the region maps or plans. The script follows the centerlines of the existing picture, groups strokes by their nearest anchor and writes `assets/coloring/lessons.json`. Review the steps and finished shapes with `RENDER_ART=/tmp/art flutter test test/render_art_test.dart`. Sphere and Eye are standalone pencil studies in `lib/pencil_course.dart`.
 
 ## Add coloring pictures
 

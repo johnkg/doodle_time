@@ -1,0 +1,62 @@
+House|15 53 54 18 91 53 15 53|Block in the roof with a wide triangle.
+Fish|o 64 49 27 16|Place an oval for the body right of center.
+Flower|o 48 34 14 14|Place the round seed head above the center.
+Rocket|o 52 42 11 28|Set a narrow upright oval above the smoke.
+Car|7 44 88 44 88 66 7 66 7 44|Box in the body between the hood and the wheels.
+Butterfly|o 49 51 4 22|Mark a slim body between the two wings.
+Rainbow|a 50 68 41 45|Swing a broad arch above the clouds.
+Cat|o 53 29 17 15|Fit the head inside a small oval above the chest.
+Boat|10 70 90 70 81 83 17 83 10 70|Mark the hull with a narrower base than rim.
+Snowman|o 53 67 23 21|Round the lower snowball below the scarf.
+Ice cream|26 45 50 92 74 45 26 45|Point a long triangle down for the cone.
+Turtle|o 44 43 27 16|Place a broad oval where the shell will sit.
+Pear|o 52 65 27 24|Set a round base low on the page.
+Fox|o 50 53 34 32|Place the broad face inside a circle.
+Sun|a 49 60 22 22|Place half a circle above the hills.
+Moon|o 46 48 36 36|Sketch the full circle before carving out the crescent.
+Tree|o 50 37 39 26|Place a wide oval above the trunk for the leafy crown.
+Mushroom|a 50 42 39 31|Curve a wide dome above the stalk.
+Apple|o 50 57 34 33|Start the fruit with a circle below the stem.
+Train|o 31 47 14 14|Place a circle for the front of the engine.
+Robot|33 39 67 39 67 67 33 67 33 39|Box in the chest between the arms.
+Bird|o 52 47 24 17|Mark the rounded body above the branch.
+Octopus|o 50 31 19 19|Set a round head above the curling arms.
+Penguin|o 50 53 19 28|Place an upright oval between the flippers.
+Bunny|o 46 63 22 24|Block in the seated body below the ears.
+Dog|o 49 29 19 17|Leave space beside the face for the floppy ears.
+Giraffe|o 43 37 17 19|Mark the head high on the long neck.
+Lion|o 50 47 24 27|Place the face at the center of the mane.
+Dolphin|20 61 36 36 55 25 74 26 90 35|Map the rise and fall of the back with light strokes.
+Balloon|o 50 36 32 30|Place a broad oval above the basket.
+Elephant|o 44 51 26 21|Block in the body above the legs.
+Owl|o 46 48 24 32|Place the owl upright above the branch.
+Cake|o 50 36 23 6|Flatten a circle into an oval for the top tier.
+Castle|37 30 64 30 64 88 37 88 37 30|Mark the middle tower with a tall rectangle.
+Seahorse|o 53 29 14 14|Set a small round head above the curling tail.
+Rose|o 50 32 31 23|Sketch an oval for the open bloom.
+Whale|17 78 48 43 91 12|Run a rising diagonal from tail to nose.
+Strawberry|18 30 82 30 50 91 18 30|Start with a wide upside-down triangle.
+Kite|48 10 82 32 49 74 15 34 48 10|Join four corners in a tall diamond.
+Bee|17 62 53 42 78 38|Angle the body upward toward the head.
+Shell|a 50 51 42 39|Arch the top edge widely above the hinge.
+Dinosaur|o 44 52 22 13|Place a low oval between the neck and tail.
+Jellyfish|a 50 30 29 23|Mark a shallow dome above the hanging strands.
+Tulip|o 48 30 20 23|Sketch the upright bud at the top of the stem.
+Snail|o 39 49 24 23|Place a round shell above the foot.
+Red panda|o 62 31 21 17|Place a small head to the right of center.
+Hibiscus|o 48 40 38 36|Lightly circle the space for the petals.
+Horse|o 51 46 24 12|Mark a long oval above the legs.
+Pineapple|o 49 63 24 28|Round the fruit below its spiky top.
+Hummingbird|27 82 51 53 69 35 92 34|Angle up from the tail and level off at the beak.
+Crab|o 50 50 25 15|Center a wide oval between the claws.
+Eagle|15 16 48 52 88 74|Angle the wings across the page from high to low.
+Maple leaf|50 11 49 69 37 90|Set the main vein above a bent stem.
+Ocean sunset|8 53 92 53|Draw a level horizon where sky meets water.
+Peaks|10 62 92 62|Set the distant shore below the peaks.
+Lighthouse|62 51 65 23 72 23 74 51 62 51|Taper the tower toward the lantern.
+Palm beach|7 56 93 56|Mark the horizon behind the palms.
+Waterfall|40 35 77 35 70 68 31 68 40 35|Block in the falling water with a slanted box.
+Country road|22 89 63 61 51 54 78 86|Narrow the road as it bends toward the house.
+Moonlit lake|7 62 92 62|Draw the far bank below the mountains.
+Desert sunset|8 55 92 55|Lay a light horizon behind the cactus.
+Evening sail|19 59 40 17 57 59 19 59|Place a tall triangle above the deck.

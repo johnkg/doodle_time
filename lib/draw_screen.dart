@@ -124,7 +124,7 @@ class _DrawScreenState extends State<DrawScreen> {
             FilledButton.icon(
                 onPressed: () => Navigator.pop(ctx, _Mode.study),
                 icon: const Icon(Icons.draw_outlined),
-                label: const Text('Drawing study · 4 stages')),
+                label: const Text('Drawing study · 8 stages')),
             const SizedBox(height: 12),
             Text('Line practice · ${g.steps.length} steps'),
             Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
@@ -562,7 +562,7 @@ class _DrawScreenState extends State<DrawScreen> {
                     AspectRatio(aspectRatio: 1, child: StudyArt(g)),
                     const SizedBox(height: 16),
                     const Text(
-                        'Use this sketch as a reference, or follow the four stages of the drawing study.',
+                        'Use this sketch as a reference, or follow the eight stages of the drawing study.',
                         style: TextStyle(
                             height: 1.4, color: studioInk, fontSize: 16)),
                     const SizedBox(height: 18),
@@ -601,7 +601,8 @@ class _DrawScreenState extends State<DrawScreen> {
                         math.min(2300, g.steps[_step].shapes.length * 150)),
             tween: Tween(begin: 0, end: 1),
             builder: (_, t, child) => CustomPaint(
-                painter: GuidePreviewPainter(g, _step, progress: t)),
+                painter:
+                    GuidePreviewPainter(g, _step, progress: t, pencil: true)),
           ),
         ),
       );
@@ -737,7 +738,7 @@ class _DrawScreenState extends State<DrawScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _guideHeader(g),
-                      _guideText(g, 18),
+                      _guideText(g, 16),
                     ],
                   ),
                 ),

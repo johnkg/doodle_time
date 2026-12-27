@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 
 import 'shapes.dart';
+import 'guides.dart';
 
 /// A colorable area. Paths live in a 100 x 100 design space.
 class Region {
@@ -1091,6 +1092,7 @@ late final Map<String, ColoringPage> originalColoringPages;
 /// Precomputed contours keep taps deterministic and avoid running image
 /// segmentation on the device. The first region is always the background.
 Future<void> loadColoringPages() async {
+  pictureLessons = jsonDecode(await rootBundle.loadString('assets/coloring/lessons.json')) as Map<String,dynamic>;
   final pages = await _readSheets('');
   savedColoringPages = Map.unmodifiable({for (final p in pages) p.name: p});
   coloringPages = List.unmodifiable(pages.where((p) => p.name != 'Sea turtle'));

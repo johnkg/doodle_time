@@ -9,7 +9,7 @@ typedef PracticeStroke = List<Offset>;
 /// Path samples and strokes share the guide's 100 × 100 coordinate system.
 /// Only compare the new marks, so earlier stages don't affect this hint.
 class PracticeCheck {
-  PracticeCheck(GuideStep step) {
+  PracticeCheck(GuideStep step) : target = step.bounds {
     for (final shape in step.shapes) {
       if (shape.kind == GuideKind.shine) continue;
       for (final curve in shape.path.computeMetrics()) {
@@ -22,6 +22,10 @@ class PracticeCheck {
     }
   }
 
+  final Rect target;
+  late final double tolerance = (target.longestSide * .055).clamp(1.8, 4);
+  int coverage = 0;
+  int accuracy = 0;
   final samples = <Offset>[];
   final missed = <Offset>[];
 
@@ -34,14 +38,32 @@ class PracticeCheck {
     return (diff - line * t).distanceSquared;
   }
 
+  // Sample by distance so a quick straight stroke counts as much as a slow
+  // stroke with many pointer events. Include both endpoints of every mark.
+  Iterable<Offset> _resample(PracticeStroke stroke) sync* {
+    yield stroke.first;
+    for (var i = 1; i < stroke.length; i++) {
+      final a = stroke[i - 1], b = stroke[i];
+      final n = math.max(1, ((b - a).distance / 1.5).ceil());
+      for (var j = 1; j <= n; j++) {
+        yield Offset.lerp(a, b, j / n)!;
+      }
+    }
+  }
+
   String evaluate(List<PracticeStroke> strokes) {
     missed.clear();
-    if (strokes.isEmpty) return 'Try following the pale lines first.';
+    coverage = accuracy = 0;
+    final lines = strokes.where((s) => s.isNotEmpty).toList();
+    if (lines.isEmpty || samples.isEmpty) {
+      return 'Try following the pale lines first.';
+    }
+    final limit = tolerance * tolerance;
     for (final point in samples) {
-      final covered = strokes.any((stroke) {
-        if ((point - stroke.first).distanceSquared <= 16) return true;
+      final covered = lines.any((stroke) {
+        if ((point - stroke.first).distanceSquared <= limit) return true;
         for (var i = 1; i < stroke.length; i++) {
-          if (distanceSquared(point, stroke[i - 1], stroke[i]) <= 16) {
+          if (distanceSquared(point, stroke[i - 1], stroke[i]) <= limit) {
             return true;
           }
         }
@@ -49,26 +71,62 @@ class PracticeCheck {
       });
       if (!covered) missed.add(point);
     }
-    if (missed.length > samples.length * .2) {
-      final focus = missed.reduce((a, b) => a + b) / missed.length.toDouble();
-      final area = focus.dy < 35
+    coverage = (100 * (1 - missed.length / samples.length)).round();
+    final marks = lines.expand(_resample).toList();
+    final inside = marks
+        .where(
+            (p) => samples.any((t) => (p - t).distanceSquared <= limit + 2.25))
+        .length;
+    accuracy = (100 * inside / marks.length).round();
+    final drawn = (Path()..addPolygon(marks, false)).getBounds();
+    final delta = target.center - drawn.center;
+    final w = drawn.width / math.max(target.width, 1);
+    final h = drawn.height / math.max(target.height, 1);
+    if (target.shortestSide > 8 && w > .3 && h > .3) {
+      if (w > .76 &&
+          h > .76 &&
+          w < 1.24 &&
+          h < 1.24 &&
+          delta.distance > tolerance * 1.6 &&
+          accuracy < 75) {
+        final direction = delta.dx.abs() > delta.dy.abs()
+            ? (delta.dx > 0 ? 'right' : 'left')
+            : (delta.dy > 0 ? 'down' : 'up');
+        return 'The size looks close. Move the shape a little $direction.';
+      }
+      if (w > 1.27 && h > 1.27) {
+        return 'Try a smaller shape. Bring all four edges inward.';
+      }
+      if (w < .73 && h < .73) {
+        return 'Make the shape larger. Reach toward the orange dots.';
+      }
+      if (w / h > 1.35) {
+        return w > 1.22
+            ? 'Narrow the shape. Bring the sides closer together.'
+            : 'Stretch the shape a little taller.';
+      }
+      if (h / w > 1.35) {
+        return h > 1.22
+            ? 'Shorten the shape from top to bottom.'
+            : 'Widen the shape a little on both sides.';
+      }
+    }
+    if (coverage < 80) {
+      // Point to a real gap even when two opposite edges are missing.
+      final gap = missed[missed.length ~/ 2];
+      final area = gap.dy < 35
           ? 'near the top'
-          : focus.dy > 65
+          : gap.dy > 65
               ? 'near the bottom'
-              : focus.dx < 35
+              : gap.dx < 35
                   ? 'on the left'
-                  : focus.dx > 65
+                  : gap.dx > 65
                       ? 'on the right'
                       : 'in the middle';
       return 'Look $area. Follow the orange dots to add the missing lines.';
     }
-    final marks = strokes.expand((s) => s);
-    final outside = marks
-        .where(
-            (p) => !samples.any((target) => (p - target).distanceSquared < 49))
-        .length;
-    if (outside > marks.length * .35) {
-      return 'You found the shape. Try shorter strokes closer to the guide.';
+    if (accuracy < 75) {
+      return 'You found the outline. Use shorter strokes to stay closer to its curves.';
     }
     return 'You followed the main lines. Ready to move on?';
   }
@@ -102,7 +160,8 @@ class PracticePainter extends CustomPainter {
           pen
             ..color =
                 current ? const Color(0xffacd9cf) : const Color(0xffaab6bf)
-            ..strokeWidth = current ? 1.4 : .65;
+            ..strokeWidth =
+                current ? (shape.width ?? .9) + .34 : shape.width ?? .65;
           canvas.drawPath(shape.path, pen);
         }
       }
@@ -112,7 +171,7 @@ class PracticePainter extends CustomPainter {
       }
       pen
         ..color = current ? studioInk : const Color(0xff647988)
-        ..strokeWidth = 1;
+        ..strokeWidth = .68;
       for (final stroke in strokes[i]) {
         if (stroke.length == 1) {
           canvas.drawCircle(stroke.first, .55, Paint()..color = pen.color);
@@ -123,7 +182,7 @@ class PracticePainter extends CustomPainter {
     }
     final hint = Paint()..color = const Color(0xffe96827);
     for (final point in check?.missed ?? const <Offset>[]) {
-      canvas.drawCircle(point, .85, hint);
+      canvas.drawCircle(point, .56, hint);
     }
     canvas.restore();
   }

@@ -410,7 +410,7 @@ class _StudioState extends State<Studio> {
                                                       Text(
                                                           studioSkills[
                                                                   g.name] ??
-                                                              '4 illustrated stages',
+                                                              '8 illustrated stages',
                                                           style: const TextStyle(
                                                               color: Color(
                                                                   0xff536574))),
