@@ -375,6 +375,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('Hide tracing guide'), findsOneWidget);
     expect(find.textContaining('step 1 of'), findsOneWidget);
+    final stroke = await tester
+        .startGesture(tester.getCenter(find.byKey(const ValueKey('canvas'))));
+    await stroke.moveBy(const Offset(30, 10));
+    await tester.pump();
+    final cue = find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is TraceCuePainter);
+    expect(cue, findsOneWidget);
+    await stroke.up();
+    await tester.pumpAndSettle();
+    expect(cue, findsNothing);
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Learning path'));
     await tester.pumpAndSettle();
     expect(find.text('Start · Fish'), findsOneWidget);

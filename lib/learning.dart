@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'daily.dart';
+import 'academy.dart';
+import 'coach.dart';
+import 'guided_lesson.dart';
+import 'lesson_practice.dart';
 import 'guides.dart';
 import 'coloring_gallery.dart';
 import 'pages.dart';
@@ -52,6 +56,32 @@ class _LearningState extends State<Learning> {
     );
   }
 
+  final history = CoachHistory.local;
+  Future<void> openPractice(Widget screen) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    if (mounted) setState(() {});
+  }
+
+  Widget targeted(Attempt attempt) {
+    final drill = history.suggested(attempt);
+    final reason = switch (attempt.issue) {
+      Issue.proportion => 'Compare width and height',
+      Issue.position => 'Practice placing shapes',
+      Issue.incomplete => 'Connect unfinished lines',
+      Issue.accuracy => 'Stay closer to the curves',
+      Issue.none => 'Review this skill',
+    };
+    return ListTile(
+        leading: SizedBox.square(dimension: 50, child: StudyArt(drill)),
+        title: Text(drill.name,
+            style:
+                const TextStyle(fontWeight: FontWeight.bold, color: studioInk)),
+        subtitle:
+            Text('$reason after ${attempt.name}, step ${attempt.step + 1}.'),
+        trailing: const Icon(Icons.play_circle_outline, color: studioAccent),
+        onTap: () => openPractice(LineStudy(drill, allowTrace: false)));
+  }
+
   Widget group(List<Widget> children) => Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
@@ -60,6 +90,13 @@ class _LearningState extends State<Learning> {
   @override
   Widget build(BuildContext context) {
     final today = widget.today, done = widget.done;
+    final need = history.weakest();
+    final next = recommendation(done);
+    final challenge = history.confident
+        ? drawingGuides
+            .where((g) => g.level > next.level && !done.contains(g.name))
+            .firstOrNull
+        : null;
     final streak = dailyStreak(done, today);
     final count = drawingGuides.where((g) => done.contains(g.name)).length;
     final course = drawingGuides.where((g) => g.level == level).toList();
@@ -95,15 +132,47 @@ class _LearningState extends State<Learning> {
                                 ? 'Daily challenge complete'
                                 : 'Daily challenge'),
                         const Divider(height: 1),
-                        lesson(
-                            recommendation(done),
-                            count == 0
-                                ? 'Start here'
-                                : count == drawingGuides.length
-                                    ? 'Practice again'
-                                    : 'Recommended from your progress'),
+                        if (need != null)
+                          targeted(need)
+                        else if (challenge != null)
+                          lesson(challenge,
+                              'Three strong checks · Try a harder drawing')
+                        else
+                          lesson(
+                              next,
+                              count == 0
+                                  ? 'Start here'
+                                  : count == drawingGuides.length
+                                      ? 'Practice again'
+                                      : 'Recommended from your progress'),
                       ]),
                       const SizedBox(height: 20),
+                      Material(
+                          color: const Color(0xffd4eee6),
+                          borderRadius: BorderRadius.circular(18),
+                          child: ListTile(
+                              leading: const Icon(Icons.school_outlined,
+                                  color: studioAccent),
+                              title: const Text('Technique academy',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: studioInk)),
+                              subtitle: Text(
+                                  '5 courses · ${history.completed.length} of 15 exercises complete'),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => openPractice(const Academy()))),
+                      const SizedBox(height: 16),
+                      Text('Lesson level',
+                          style: studioTitle.copyWith(fontSize: 21)),
+                      Wrap(spacing: 6, children: [
+                        for (int i = 1; i <= 3; i++)
+                          ChoiceChip(
+                              showCheckmark: false,
+                              label: Text(levels[i - 1]),
+                              selected: level == i,
+                              onSelected: (_) => setState(() => level = i))
+                      ]),
+                      const SizedBox(height: 12),
                       Text('Milestones',
                           style: studioTitle.copyWith(fontSize: 21)),
                       Wrap(spacing: 6, children: [
@@ -122,16 +191,8 @@ class _LearningState extends State<Learning> {
                                       entry.value ? studioAccent : Colors.grey))
                       ]),
                       const SizedBox(height: 18),
-                      Text('Courses',
+                      Text('${levels[level - 1]} lessons',
                           style: studioTitle.copyWith(fontSize: 21)),
-                      Wrap(spacing: 6, children: [
-                        for (int i = 1; i <= 3; i++)
-                          ChoiceChip(
-                              showCheckmark: false,
-                              label: Text(levels[i - 1]),
-                              selected: level == i,
-                              onSelected: (_) => setState(() => level = i))
-                      ]),
                       Text('$finished of ${course.length} complete',
                           style: const TextStyle(color: studioAccent)),
                       const SizedBox(height: 8),

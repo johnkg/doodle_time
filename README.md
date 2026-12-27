@@ -28,6 +28,9 @@ All 109 lessons have eight illustrated drawing steps with automatic detail zoom,
 
 - The medal on Home opens My progress. Choose Beginner, Intermediate or Advanced, take the daily challenge, see milestone badges or continue a recommended subject.
 - Sketchbook has pressure-sensitive strokes for compatible styluses, graphite texture, shading, a blending stump, soft erasing, two-finger pan and zoom, full-screen drawing and adjustable tracing opacity. Scroll the tool strip to reach stamps and brush sizes.
+- In My progress, open Technique academy for 15 three-step exercises in proportions, perspective, shading, anatomy and texture. They have their own completion counts, separate from the 109 picture lessons.
+- In Try it, follow the ring as you draw. Tap the lightbulb to mute live tips. Sketchbook offers the same ring for brush strokes over a tracing guide. Switch it off under Tracing opacity.
+- Check lines records coverage, accuracy and the type of correction on this device. A retry replaces the previous result for that step. The coach keeps up to 24 results, uses the latest 12 to recommend practice and offers a harder drawing after three strong checks when available. A difficult step can slow the next demonstration. Tap the speed button to override it. You can open a suggested exercise and return to your drawing with the original strokes intact.
 - Open the gallery icon in Sketchbook to save a draft or finished version. My drawings keeps local copies on this device. Tap a copy to resume, replay, scrub, compare or export. Finished in-app studies save the artist’s own strokes without helper lines. Paper studies record progress only.
 - Web downloads and file sharing use the grown-up gate. Browsers without file sharing download the PNG. Clearing site data removes saved versions.
 - Draw with finger/mouse: a fine pencil and 3 brush sizes, 5 graphite tones, 10 colors, rainbow brush
@@ -53,6 +56,8 @@ All 109 lessons have eight illustrated drawing steps with automatic detail zoom,
 - `lib/pages.dart` - outline sheets, tap regions and legacy pages for saved drawings
 - `lib/daily.dart` - pick today's lesson by date, day keys, streak
 - `lib/guides.dart`, `lib/pencil_course.dart`, `lib/guide_painter.dart` - step-by-step lessons (shapes per step) and the reference-picture painter
+- `lib/academy.dart`, `lib/techniques.dart` - technique courses and guided exercises
+- `lib/coach.dart`, `lib/lesson_practice.dart` - local practice history, recommendations, live tips and step checks
 - `lib/board_painter.dart` - CustomPainter (paper, fills, strokes layer, outlines)
 - `lib/draw_screen.dart`, `lib/paper_gestures.dart` - drawing UI and touch input
 - `lib/portfolio.dart`, `lib/learning.dart` - saved versions, replay, comparison, courses and recommendations
