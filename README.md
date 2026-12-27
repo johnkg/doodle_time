@@ -29,6 +29,8 @@ All 109 lessons have eight illustrated drawing steps with automatic detail zoom,
 - The medal on Home opens My progress. Choose Beginner, Intermediate or Advanced, take the daily challenge, see milestone badges or continue a recommended subject.
 - Sketchbook has pressure-sensitive strokes for compatible styluses, graphite texture, shading, a blending stump, soft erasing, two-finger pan and zoom, full-screen drawing and adjustable tracing opacity. Scroll the tool strip to reach stamps and brush sizes.
 - In My progress, open Technique academy for 15 three-step exercises in proportions, perspective, shading, anatomy and texture. They have their own completion counts, separate from the 109 picture lessons.
+- Select **Interactive tutorial** during a demonstration or practice. Start at the teal ring, follow the dots, then lift the pencil. The tutorial highlights the next unfinished section. Undo revisits a section and Exit tutorial keeps your strokes. Tap Check lines whenever you want feedback.
+- After Check lines, open **AI drawing coach** to compare the current step with the guide. Tap Guide me through it to resume the tutorial where you need help. The coach reviews on-screen practice only.
 - In Try it, follow the ring as you draw. Tap the lightbulb to mute live tips. Sketchbook offers the same ring for brush strokes over a tracing guide. Switch it off under Tracing opacity.
 - Check lines records coverage, accuracy and the type of correction on this device. A retry replaces the previous result for that step. The coach keeps up to 24 results, uses the latest 12 to recommend practice and offers a harder drawing after three strong checks when available. A difficult step can slow the next demonstration. Tap the speed button to override it. You can open a suggested exercise and return to your drawing with the original strokes intact.
 - Open the gallery icon in Sketchbook to save a draft or finished version. My drawings keeps local copies on this device. Tap a copy to resume, replay, scrub, compare or export. Finished in-app studies save the artist’s own strokes without helper lines. Paper studies record progress only.
@@ -64,6 +66,12 @@ All 109 lessons have eight illustrated drawing steps with automatic detail zoom,
 - `lib/parental_gate.dart`, `lib/sound_service.dart`, `lib/speech_service.dart`, `lib/save_png_*.dart`
 - `preview/index.html` - clickable HTML mock of the UI feel (not the real app)
 - `docs/` - kids store checklist, privacy policy template
+
+## Drawing coach
+
+The coach uses a small on-device classifier for guided strokes. It compares the learner’s marks with the current step using size, center displacement and distances between sampled points. It uses the nearest learned prototype to suggest a correction for placement, size, gaps or uneven lines. Strong results, sparse input and uncertain predictions use measured feedback. Advice comes from written prompts. No image or stroke data leaves the device for inference.
+
+To reproduce the model, run `flutter test --no-pub tool/train_coach.dart -r expanded` followed by `dart format lib/stroke_centers.dart`. The trainer uses a fixed seed, holds out every fifth picture and fits 12 k-means centers per class on 5,610 synthetic examples from guide paths and straight strokes. On 1,050 synthetic examples from held-out pictures, 1,003 classifications were correct, 17 abstained and 30 were incorrect. These figures do not measure performance on children's drawings.
 
 ## Add a drawing lesson
 

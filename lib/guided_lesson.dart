@@ -9,6 +9,7 @@ import 'drawing_controller.dart';
 import 'models.dart';
 import 'portfolio.dart';
 import 'coach.dart';
+import 'drawing_coach.dart';
 import 'tutorial.dart';
 import 'line_study.dart';
 import 'speech_service.dart';
@@ -115,6 +116,16 @@ class _LineStudyState extends State<LineStudy>
         (recent.name == guide.name ||
             recent.skill == skillFor(guide, step, Issue.none));
     if (!manualSpeed) slow = autoSlow;
+  }
+
+  Future<void> reviewLines() async {
+    final guideMe =
+        await showDrawingCoach(context, current, check!, marks, feedback!);
+    if (!mounted || guideMe != true) return;
+    edit(() {
+      interactive = true;
+      hints = true;
+    });
   }
 
   Future<void> warmup() async {
@@ -448,7 +459,7 @@ class _LineStudyState extends State<LineStudy>
     if (history.confident) {
       return 'Three strong checks in a row. Try hiding the guide during practice.';
     }
-    return 'Watch the new strokes. Replay or slow them down when you need to.';
+    return 'Replay or slow down anytime.';
   }
 
   Widget reference() {
@@ -553,18 +564,20 @@ class _LineStudyState extends State<LineStudy>
                 fontWeight: FontWeight.w600)),
         if (!paper && check == null)
           Row(children: [
-            TextButton.icon(
-              onPressed: pointer != null
-                  ? null
-                  : () {
-                      interactive = !interactive;
-                      hints = true;
-                      cue = null;
-                      practice();
-                    },
-              icon: Icon(interactive ? Icons.close : Icons.gesture),
-              label:
-                  Text(interactive ? 'Exit tutorial' : 'Interactive tutorial'),
+            Flexible(
+              flex: 2,
+              child: TextButton.icon(
+                  onPressed: pointer != null
+                      ? null
+                      : () {
+                          interactive = !interactive;
+                          hints = true;
+                          cue = null;
+                          practice();
+                        },
+                  icon: Icon(interactive ? Icons.close : Icons.gesture),
+                  label: Text(
+                      interactive ? 'Exit tutorial' : 'Interactive tutorial')),
             ),
             if (drawing && tutorial != null)
               Expanded(
@@ -573,14 +586,18 @@ class _LineStudyState extends State<LineStudy>
                       color: studioAccent,
                       semanticsLabel: 'Sections completed')),
           ]),
-        if (drawing &&
-            !exercise &&
-            result != null &&
-            result!.issue != Issue.none)
-          TextButton.icon(
-              onPressed: warmup,
-              icon: const Icon(Icons.school_outlined),
-              label: Text('Practice ${history.suggested(result!).name}')),
+        if (drawing && check != null)
+          Wrap(spacing: 6, children: [
+            TextButton.icon(
+                onPressed: reviewLines,
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('AI drawing coach')),
+            if (!exercise && result != null && result!.issue != Issue.none)
+              TextButton.icon(
+                  onPressed: warmup,
+                  icon: const Icon(Icons.school_outlined),
+                  label: Text('Practice ${history.suggested(result!).name}')),
+          ]),
         if (drawing && check != null)
           Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -588,7 +605,7 @@ class _LineStudyState extends State<LineStudy>
                 Text('Lines covered  ${check!.coverage}%', style: studioLabel),
                 Text('Accuracy  ${check!.accuracy}%', style: studioLabel),
               ])),
-        const SizedBox(height: 14),
+        const SizedBox(height: 4),
         SizedBox(
             height: 64,
             child: ListView.builder(

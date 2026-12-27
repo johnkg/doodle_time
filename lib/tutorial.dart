@@ -26,8 +26,9 @@ class Tutorial {
         if (line.isEmpty) continue;
         if ((line.first - p).distanceSquared <= limit) return true;
         for (int i = 1; i < line.length; i++) {
-          if (PracticeCheck.distanceSquared(p, line[i - 1], line[i]) <= limit)
+          if (PracticeCheck.distanceSquared(p, line[i - 1], line[i]) <= limit) {
             return true;
+          }
         }
       }
       return false;
