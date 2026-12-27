@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'daily.dart';
+import 'learning.dart';
 import 'pages.dart';
 import 'coloring_gallery.dart';
 import 'drawing_store.dart';
@@ -85,7 +86,9 @@ class _StudioState extends State<Studio> {
         return Wrap(spacing: 8, runSpacing: 8, children: [
           for (final (i, t) in lessonTracks.indexed)
             SizedBox(
-                width: columns == 2 && i == lessonTracks.length - 1
+                width: columns == 2 &&
+                        lessonTracks.length.isOdd &&
+                        i == lessonTracks.length - 1
                     ? box.maxWidth
                     : (box.maxWidth - 8 * (columns - 1)) / columns,
                 child: Semantics(
@@ -107,7 +110,8 @@ class _StudioState extends State<Studio> {
                                         Icons.park_outlined,
                                         Icons.rocket_launch_outlined,
                                         Icons.pets_outlined,
-                                        Icons.landscape_outlined
+                                        Icons.landscape_outlined,
+                                        Icons.face_outlined
                                       ][i],
                                       size: 21,
                                       color: selected == i
@@ -133,6 +137,7 @@ class _StudioState extends State<Studio> {
                                                     : studioAccent))
                                       ])),
                                   if (columns == 2 &&
+                                      lessonTracks.length.isOdd &&
                                       i == lessonTracks.length - 1 &&
                                       box.maxWidth >= 320)
                                     for (final guide in [0, 1, 3])
@@ -209,7 +214,8 @@ class _StudioState extends State<Studio> {
                 'Explore nature',
                 'Everyday shapes',
                 'Draw animals',
-                'Draw a landscape'
+                'Draw a landscape',
+                'Draw a portrait'
               ][selected],
               style: studioTitle.copyWith(fontSize: narrow ? 30 : 42)),
           const SizedBox(height: 8),
@@ -219,7 +225,8 @@ class _StudioState extends State<Studio> {
                 'Draw the sun, trees and flowers using circles, curves and simple lines.',
                 'Build houses, trains and rockets from simple shapes. Try tracing the outlines on the canvas.',
                 'Start with a fish and work up to a whale. Practice wings, paws and fur one step at a time.',
-                'Start with the sun dipping into the sea. Add reflections, distant peaks and winding roads.'
+                'Start with the sun dipping into the sea. Add reflections, distant peaks and winding roads.',
+                'Start with a face shape. Place the eyes, nose and mouth, then add hair and clothing.'
               ][selected],
               style: TextStyle(
                   fontSize: 16, height: 1.4, color: Color(0xff516371))),
@@ -250,8 +257,27 @@ class _StudioState extends State<Studio> {
                                 color: studioAccent, size: 30),
                             const SizedBox(width: 8),
                             Expanded(
-                                child: Text('Doodle Time',
-                                    style: studioTitle.copyWith(fontSize: 21))),
+                                child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text('Doodle Time',
+                                        style: studioTitle.copyWith(
+                                            fontSize: 21)))),
+                            IconButton(
+                                tooltip: 'My progress',
+                                icon: const Icon(
+                                    Icons.workspace_premium_outlined,
+                                    color: studioAccent),
+                                onPressed: () async {
+                                  final g = await Navigator.push<DrawingGuide>(
+                                      context,
+                                      MaterialPageRoute(
+                                          builder: (_) => Learning(
+                                              done,
+                                              widget.now?.call() ??
+                                                  DateTime.now())));
+                                  if (mounted && g != null) await study(g);
+                                }),
                             TextButton.icon(
                                 onPressed: () => sketch(),
                                 icon: const Icon(Icons.auto_stories_outlined),

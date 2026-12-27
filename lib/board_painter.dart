@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'drawing_controller.dart';
@@ -9,16 +10,27 @@ import 'pages.dart';
 /// Paints, bottom to top: white paper, color fills, strokes + stamps
 /// (in their own layer so the eraser only removes strokes), page outlines.
 class BoardPainter extends CustomPainter {
-  BoardPainter(this.c, {this.sheet}) : super(repaint: c);
+  BoardPainter(this.c, {this.sheet, this.playback}) : super(repaint: c);
 
   final DrawingController c;
   final ui.Image? sheet;
+  final double? playback;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     canvas.drawRect(rect, Paint()..color = Colors.white);
 
+    final position = (playback ?? 1) * c.ops.length;
+    final limit = position.floor();
+    final ops = c.ops.take(limit);
+    StrokeOp? partial;
+    if (limit < c.ops.length && position > limit && c.ops[limit] is StrokeOp) {
+      final stroke = c.ops[limit] as StrokeOp;
+      partial = StrokeOp.fromJson(stroke.toJson());
+      partial.points.length =
+          ((position - limit) * stroke.points.length).ceil();
+    }
     final page = c.page;
     List<Path> paths = const [];
     if (page != null) {
@@ -27,7 +39,7 @@ class BoardPainter extends CustomPainter {
         paths = [for (final r in page.regions) r.path.transform(m.storage)];
       }
       final fills = <int, Color>{};
-      for (final op in c.ops) {
+      for (final op in ops) {
         if (op is FillOp) fills[op.region] = op.color;
       }
       if (page.tile != null) {
@@ -52,15 +64,58 @@ class BoardPainter extends CustomPainter {
     }
 
     canvas.saveLayer(rect, Paint());
-    for (final op in c.ops) {
-      if (op is StrokeOp) {
-        _drawStroke(canvas, size, op);
+    final marks = <DrawOp>[
+      ...ops,
+      if (partial != null) partial,
+      if (playback == null && c.live != null) c.live!
+    ];
+    // A blending stump samples the existing pencil layer. Snapshot only
+    // when a blend exists. Keep fills and printed outlines sharp.
+    final blend = marks.any((m) => m is StrokeOp && m.medium == 'blend');
+    var recorder = ui.PictureRecorder();
+    var layer = blend ? Canvas(recorder, rect) : canvas;
+    for (final op in marks) {
+      if (op is StrokeOp && op.medium == 'blend') {
+        final previous = recorder.endRecording();
+        recorder = ui.PictureRecorder();
+        layer = Canvas(recorder, rect);
+        layer.drawPicture(previous);
+        final radius = op.width * _scale(op, size) / 2;
+        final mask = Path();
+        Offset? last;
+        for (final point in op.points) {
+          final p = Offset(point.dx * size.width, point.dy * size.height);
+          final start = last ?? p;
+          final count = math.max(1, ((p - start).distance / radius).ceil());
+          for (int i = 1; i <= count; i++) {
+            mask.addOval(Rect.fromCircle(
+                center: Offset.lerp(start, p, i / count)!, radius: radius));
+          }
+          last = p;
+        }
+        layer.save();
+        layer.clipPath(mask);
+        layer.drawPaint(Paint()..blendMode = BlendMode.clear);
+        layer.saveLayer(
+            rect,
+            Paint()
+              ..imageFilter = ui.ImageFilter.blur(
+                  sigmaX: radius * .32, sigmaY: radius * .32));
+        layer.drawPicture(previous);
+        layer.restore();
+        layer.restore();
+        previous.dispose();
+      } else if (op is StrokeOp) {
+        _drawStroke(layer, size, op);
       } else if (op is StampOp) {
-        _drawStamp(canvas, size, op);
+        _drawStamp(layer, size, op);
       }
     }
-    final live = c.live;
-    if (live != null) _drawStroke(canvas, size, live);
+    if (blend) {
+      final picture = recorder.endRecording();
+      canvas.drawPicture(picture);
+      picture.dispose();
+    }
     canvas.restore();
 
     if (page?.tile != null) {
@@ -143,16 +198,70 @@ class BoardPainter extends CustomPainter {
     return _covers = covers;
   }
 
+  double _scale(StrokeOp stroke, Size size) =>
+      stroke.paperWidth == null ? 1 : size.shortestSide / stroke.paperWidth!;
+
   void _drawStroke(Canvas canvas, Size size, StrokeOp s) {
     final pts = [
       for (final p in s.points) Offset(p.dx * size.width, p.dy * size.height),
     ];
+    final width = s.width * _scale(s, size);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = s.width
+      ..strokeWidth = width
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..isAntiAlias = true;
+      ..color = s.color;
+    final shade = s.medium == 'shade';
+    final lift = s.medium == 'lift';
+    final graphite = s.medium == 'pencil';
+    if (shade || lift || graphite || s.pressure.any((f) => f != 1)) {
+      final grain = math.Random(17);
+      for (int i = 0; i < pts.length; i++) {
+        final a = pts[math.max(0, i - 1)], b = pts[i];
+        final force = i < s.pressure.length ? s.pressure[i] : 1.0;
+        final w = width * (.3 + .7 * force);
+        paint
+          ..strokeWidth = w
+          ..color = s.color.withValues(
+              alpha: shade
+                  ? .10
+                  : lift
+                      ? .5
+                      : graphite
+                          ? .27 + .42 * force
+                          : 1);
+        if (lift || s.erase) paint.blendMode = BlendMode.dstOut;
+        if (shade || lift) {
+          paint.maskFilter = MaskFilter.blur(BlurStyle.normal, w * .23);
+        }
+        if (s.rainbow && !lift && !s.erase && !shade) {
+          paint.color = _rainbowColor(i);
+        }
+        if (i == 0) {
+          canvas.drawCircle(a, w / 2, paint..style = PaintingStyle.fill);
+          paint.style = PaintingStyle.stroke;
+        } else {
+          canvas.drawLine(a, b, paint);
+        }
+        if (shade || graphite) {
+          final dust = Paint()
+            ..color = s.color.withValues(alpha: shade ? .09 : .32);
+          final n = ((b - a).distance * w * .7).ceil().clamp(1, 240);
+          for (var k = 0; k < n; k++) {
+            final delta =
+                Offset(grain.nextDouble() - .5, grain.nextDouble() - .5);
+            if (delta.distanceSquared < .25) {
+              canvas.drawCircle(
+                  Offset.lerp(a, b, grain.nextDouble())! + delta * w * 1.3,
+                  .38,
+                  dust);
+            }
+          }
+        }
+      }
+      return;
+    }
     if (s.erase) {
       paint.blendMode = BlendMode.clear;
     } else {
@@ -167,7 +276,7 @@ class BoardPainter extends CustomPainter {
       } else {
         dot.color = s.rainbow ? _rainbowColor(0) : s.color;
       }
-      canvas.drawCircle(pts.first, s.width / 2, dot);
+      canvas.drawCircle(pts.first, width / 2, dot);
       return;
     }
 
@@ -196,7 +305,10 @@ class BoardPainter extends CustomPainter {
       text: TextSpan(
         text: s.emoji,
         // Not under the app theme, so name the emoji font here too.
-        style: TextStyle(fontSize: s.size, fontFamilyFallback: kEmojiFallback),
+        style: TextStyle(
+            fontSize: s.size *
+                (s.paperWidth == null ? 1 : size.shortestSide / s.paperWidth!),
+            fontFamilyFallback: kEmojiFallback),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

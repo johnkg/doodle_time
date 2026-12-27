@@ -60,3 +60,48 @@ Country road|22 89 63 61 51 54 78 86|Narrow the road as it bends toward the hous
 Moonlit lake|7 62 92 62|Draw the far bank below the mountains.
 Desert sunset|8 55 92 55|Lay a light horizon behind the cactus.
 Evening sail|19 59 40 17 57 59 19 59|Place a tall triangle above the deck.
+Tiger cub|o 56 25 19 17|Center the head over the paws.
+Squirrel|20 75 60 57 85 49|Tilt the body in midair.
+Stag|o 46 51 23 11|Sketch a narrow body above the legs.
+Flamingo|o 43 35 22 12|Set the body high above the feet.
+Toucan|o 37 48 17 22|Mark the body above the branch.
+Bear|o 43 44 31 21|Place a broad oval behind the head.
+Koala|o 51 26 18 16|Round the face between the ears.
+Dragonfly|50 20 50 91|Mark the long central axis.
+Kingfisher|8 89 41 53 76 14|Set a diving diagonal.
+Daffodil|o 51 39 30 29|Circle the spread of the petals.
+Water lily|o 50 68 43 16|Flatten an oval into a floating pad.
+Orchid|o 49 44 34 32|Mark a circle for the bloom.
+Magnolia|16 83 52 61 85 30|Angle the twig toward the bud.
+Poppy|o 43 31 30 21|Mark a wide cup for the flower.
+Cactus pot|o 50 43 22 26|Mark an oval above the pot.
+Cherries|22 68 52 15 71 62|Join two stems at a point.
+Lemon|o 61 63 25 25|Circle the cut face of the lemon.
+Pine cone|o 49 52 24 37|Place a tall oval with narrow tips.
+Beach parasol|37 26 47 86|Lean the pole back into the sand.
+Forest cabin|12 56 58 30 84 56 12 56|Block in a peaked roof.
+City skyline|8 59 91 59|Set a level riverbank.
+Stone bridge|a 51 66 26 17|Arch the opening above the stream.
+Windmill|31 8 70 42 49 25 31 44 65 6|Cross two diagonals at the hub.
+Cliff falls|53 23 43 73 63 73 66 20|Mark the drop from the cliff.
+Palm island|8 74 90 74|Mark the open sea behind the island.
+Snow village|11 65 32 45 43 65|Sketch a steep snowy roof.
+Fuji garden|8 51 39 35 67 51|Mark the mountain slopes.
+Side braid|o 50 36 18 24|Place an oval above the collar.
+Spectacles|o 50 37 23 29|Round the face above the beard.
+High bun|o 60 38 22 25|Block in a head facing right.
+Curls|o 51 39 20 26|Place the jaw inside a tall oval.
+Sun hat|o 50 38 19 23|Set the face beneath a broad brim.
+Ball cap|o 50 39 19 25|Center the head under the cap.
+Short bob|o 50 40 21 26|Start with a long oval.
+Profile|o 43 37 24 25|Set the head facing left.
+Wavy hair|o 50 38 20 23|Tilt the face slightly to one side.
+Camera|o 55 58 19 19|Set a circle for the lens.
+Teapot|o 50 52 27 25|Round the body of the pot.
+Guitar|34 71 90 12|Angle the neck up from the sound box.
+Tall ship|48 9 49 76|Raise a mast above the hull.
+Biplane|10 61 84 45|Tilt the fuselage toward the propeller.
+Bicycle|24 67 50 65 65 43 77 67|Mark the frame between the wheels.
+Violin|50 8 50 92|Mark a straight line through the strings.
+Hiking boot|19 25 42 19 83 69 16 69 19 25|Block in a high ankle and long sole.
+Lantern|o 49 56 17 23|Mark the glass chimney above the base.

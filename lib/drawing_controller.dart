@@ -42,6 +42,8 @@ class DrawingController extends ChangeNotifier {
   /// Optional. When null nothing is saved (used in tests).
   final DrawingStore? store;
 
+  bool graphite = false;
+  double? aspect;
   Tool tool = Tool.brush;
   Color color = kPalette.first;
   bool rainbow = false;
@@ -70,6 +72,7 @@ class DrawingController extends ChangeNotifier {
   String encode() => jsonEncode({
         'v': saveVersion,
         'page': page?.name,
+        if (aspect != null) 'aspect': aspect,
         if (page?.tile != null)
           'art': page!.tile!.original ? 'graphite-1' : 'outline-2',
         'ops': [for (final op in ops) op.toJson()],
@@ -108,12 +111,14 @@ class DrawingController extends ChangeNotifier {
       loaded.add(op);
     }
     page = p;
+    final ratio = (map['aspect'] as num?)?.toDouble();
+    aspect = ratio != null && ratio > 0 && ratio.isFinite ? ratio : null;
     ops
       ..clear()
       ..addAll(loaded);
     _redo.clear();
     live = null;
-    if (p != null) tool = Tool.fill;
+    tool = p == null ? Tool.brush : Tool.fill;
     notifyListeners();
   }
 
@@ -150,13 +155,17 @@ class DrawingController extends ChangeNotifier {
   void setColor(Color c) {
     color = c;
     rainbow = false;
-    if (tool == Tool.eraser) tool = Tool.brush;
+    if (tool == Tool.eraser || tool == Tool.lift || tool == Tool.blend) {
+      tool = Tool.brush;
+    }
     notifyListeners();
   }
 
   void setRainbow() {
     rainbow = true;
-    if (tool == Tool.eraser) tool = Tool.brush;
+    if (tool == Tool.eraser || tool == Tool.lift || tool == Tool.blend) {
+      tool = Tool.brush;
+    }
     notifyListeners();
   }
 
@@ -174,6 +183,7 @@ class DrawingController extends ChangeNotifier {
   /// Switching picture starts a fresh drawing.
   void setPage(ColoringPage? p) {
     page = p;
+    aspect = null;
     ops.clear();
     _redo.clear();
     live = null;
@@ -199,6 +209,7 @@ class DrawingController extends ChangeNotifier {
   }
 
   void clear() {
+    aspect = null;
     ops.clear();
     _redo.clear();
     live = null;
@@ -223,34 +234,57 @@ class DrawingController extends ChangeNotifier {
     );
   }
 
-  void pointerDown(Offset local, Size size) {
+  void pointerDown(Offset local, Size size, {double pressure = 1}) {
+    if (size.width > 0 && size.height > 0) aspect ??= size.aspectRatio;
     final n = _norm(local, size);
     switch (tool) {
       case Tool.brush:
+      case Tool.lift:
+      case Tool.shade:
+      case Tool.blend:
       case Tool.eraser:
         final erasing = tool == Tool.eraser;
         _lastPx = local;
         live = StrokeOp(
           color: color,
-          width: erasing ? brushSize * 1.6 : brushSize,
+          width: erasing
+              ? brushSize * 1.6
+              : tool == Tool.brush
+                  ? brushSize
+                  : math.max(12, brushSize * 1.8),
+          paperWidth: size.shortestSide,
+          pressure: pressure,
+          medium: tool == Tool.brush
+              ? (graphite && !rainbow ? 'pencil' : 'ink')
+              : tool.name,
           rainbow: rainbow,
           erase: erasing,
           first: n,
         );
         notifyListeners();
       case Tool.stamp:
-        _push(StampOp(emoji: stamp, center: n, size: stampSize));
+        _push(StampOp(
+            emoji: stamp,
+            center: n,
+            size: stampSize,
+            paperWidth: size.shortestSide));
       case Tool.fill:
         _fillAt(local, size);
     }
   }
 
-  void pointerMove(Offset local, Size size) {
+  void pointerMove(Offset local, Size size, {double pressure = 1}) {
     final s = live;
     if (s == null) return;
     if ((local - _lastPx).distance < 2) return;
     _lastPx = local;
     s.points.add(_norm(local, size));
+    s.pressure.add(pressure);
+    notifyListeners();
+  }
+
+  void cancelStroke() {
+    live = null;
     notifyListeners();
   }
 

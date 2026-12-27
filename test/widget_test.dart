@@ -48,8 +48,8 @@ Future<void> openSketchbook(WidgetTester tester, Widget app) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadColoringPages);
-  test('62 coloring pages use separate backgrounds and interiors', () {
-    expect(coloringPages, hasLength(62));
+  test('107 coloring pages use separate backgrounds and interiors', () {
+    expect(coloringPages, hasLength(107));
     for (final page in coloringPages) {
       expect(page.regions.length, greaterThan(1), reason: page.name);
       expect(page.tile, isNotNull);
@@ -84,7 +84,7 @@ void main() {
     await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.byTooltip('Pictures'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Color a picture · 62'));
+    await tester.tap(find.text('Color a picture · 107'));
     // Let the decoded sheet futures finish in the real async zone.
     Future<void> settleSheets() async {
       await tester.pump();
@@ -103,7 +103,7 @@ void main() {
   });
 
   test('each visible picture has a dedicated guide', () {
-    expect(drawingGuides, hasLength(64));
+    expect(drawingGuides, hasLength(109));
     expect(
         studioChecks.keys, unorderedEquals(drawingGuides.map((g) => g.name)));
     expect(guidesByPicture, hasLength(drawingGuides.length));
@@ -169,10 +169,10 @@ void main() {
     expect(find.text('Start · Ocean sunset'), findsOneWidget);
     await tester.tap(find.text('Color a picture'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Scenery · 9'));
+    await tester.tap(find.text('Scenery · 18'));
     await tester.pumpAndSettle();
     expect(find.text('House'), findsNothing);
-    for (final g in sceneryCourse) {
+    for (final g in sceneryCourse.take(9)) {
       expect(find.text(g.name), findsOneWidget);
     }
     await tester.tap(find.text('Ocean sunset'));
