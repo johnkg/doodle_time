@@ -9,6 +9,7 @@ import 'drawing_controller.dart';
 import 'models.dart';
 import 'portfolio.dart';
 import 'coach.dart';
+import 'tutorial.dart';
 import 'line_study.dart';
 import 'speech_service.dart';
 import 'studio_style.dart';
@@ -73,7 +74,31 @@ class _LineStudyState extends State<LineStudy>
   bool live = true;
   bool manualSpeed = false;
   bool autoSlow = false;
+  bool interactive = false;
+  Tutorial? tutorial;
   PracticeCheck? target;
+
+  void refreshTutorial() {
+    if (!interactive) {
+      tutorial = null;
+      return;
+    }
+    final session = tutorial ??= Tutorial(target ??= PracticeCheck(current));
+    session.update(marks);
+    if (narrate) voice.speak(session.instruction);
+  }
+
+  void lift(int id) {
+    if (pointer != id) return;
+    setState(() {
+      pointer = null;
+      if (interactive) {
+        cue = null;
+        refreshTutorial();
+      }
+    });
+  }
+
   TipCue? cue;
   PracticeCheck? check;
   Attempt? result;
@@ -144,6 +169,7 @@ class _LineStudyState extends State<LineStudy>
       cue = null;
       result = null;
       target = null;
+      tutorial = null;
       adapt();
       overview = false;
       manualZoom = false;
@@ -219,6 +245,7 @@ class _LineStudyState extends State<LineStudy>
       result = null;
       cue = null;
       update();
+      if (pointer == null) refreshTutorial();
     });
   }
 
@@ -226,6 +253,7 @@ class _LineStudyState extends State<LineStudy>
     demo.stop();
     setState(() {
       drawing = true;
+      refreshTutorial();
       paper = false;
     });
   }
@@ -257,13 +285,16 @@ class _LineStudyState extends State<LineStudy>
               }
             },
             onPointerUp: (event) {
-              if (pointer == event.pointer) setState(() => pointer = null);
+              lift(event.pointer);
             },
             onPointerCancel: (event) {
-              if (pointer == event.pointer) setState(() => pointer = null);
+              lift(event.pointer);
             },
             child: CustomPaint(
                 size: box.biggest,
+                foregroundPainter: hints && check == null && tutorial != null
+                    ? TutorialPainter(tutorial!)
+                    : null,
                 painter: PracticePainter(guide, step, strokes, hints, check,
                     cue: drawing && hints && live ? cue : null)));
       });
@@ -303,6 +334,10 @@ class _LineStudyState extends State<LineStudy>
                 tooltip: hints ? 'Hide guide' : 'Show guide',
                 onPressed: () => setState(() {
                       hints = !hints;
+                      if (!hints) {
+                        interactive = false;
+                        tutorial = null;
+                      }
                       cue = null;
                     }),
                 icon: Icon(hints
@@ -401,6 +436,7 @@ class _LineStudyState extends State<LineStudy>
     }
     if (drawing) {
       if (live && hints && cue != null) return cue!.message;
+      if (tutorial != null) return tutorial!.instruction;
       if (!hints) return 'Draw from memory. Show the guide to compare.';
       return live
           ? 'Follow the pale lines. An orange ring will guide you back.'
@@ -515,6 +551,28 @@ class _LineStudyState extends State<LineStudy>
                 height: 1.3,
                 color: studioAccent,
                 fontWeight: FontWeight.w600)),
+        if (!paper && check == null)
+          Row(children: [
+            TextButton.icon(
+              onPressed: pointer != null
+                  ? null
+                  : () {
+                      interactive = !interactive;
+                      hints = true;
+                      cue = null;
+                      practice();
+                    },
+              icon: Icon(interactive ? Icons.close : Icons.gesture),
+              label:
+                  Text(interactive ? 'Exit tutorial' : 'Interactive tutorial'),
+            ),
+            if (drawing && tutorial != null)
+              Expanded(
+                  child: LinearProgressIndicator(
+                      value: tutorial!.part / tutorial!.count,
+                      color: studioAccent,
+                      semanticsLabel: 'Sections completed')),
+          ]),
         if (drawing &&
             !exercise &&
             result != null &&
@@ -615,7 +673,9 @@ class _LineStudyState extends State<LineStudy>
                           ? (last ? 'Finish study' : 'Next step')
                           : drawing
                               ? 'Check lines'
-                              : 'Try it',
+                              : interactive
+                                  ? 'Continue tutorial'
+                                  : 'Try it',
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.bold)))),
         ]));
