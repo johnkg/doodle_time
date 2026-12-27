@@ -70,18 +70,44 @@ class GuidePreviewPainter extends CustomPainter {
     canvas.scale(s);
     final last = math.min(step, guide.steps.length - 1);
     final finished = last == guide.steps.length - 1;
+    if (pencil && !finished) {
+      canvas.drawPath(
+          guide.outline,
+          Paint()
+            ..color = const Color(0xffe5ebee)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = .32);
+    }
     Offset? cursor;
+    double tilt = 0;
     for (final kind in _layers) {
       if (kind == GuideKind.guide && finished) continue;
       for (int i = 0; i <= last; i++) {
         // The finished picture is all pencil, like the last panel of a
         // drawing book page.
-        final paint =
+        final basePaint =
             _paint(kind, i == last && (!finished || (pencil && progress < 1)));
         final shapes = guide.steps[i].shapes;
         for (final (index, shape) in shapes.indexed) {
           if (shape.kind != kind) continue;
-          final fraction = i == last ? progress * shapes.length - index : 1.0;
+          final paint = basePaint;
+          if (shape.width case final width?) {
+            final active = i == last && (!finished || (pencil && progress < 1));
+            paint.strokeWidth = active ? width + .42 : width;
+            paint.color = active ? _current : _pencil;
+          }
+          double fraction = 1;
+          if (i == last && progress < 1) {
+            final times = guide.steps[i].times;
+            final duration = times[index + 1] - times[index];
+            fraction =
+                (progress * times.last - times[index]) / (duration - 1.5);
+            if (fraction > 0 && fraction < 1) {
+              // Ease the tip on and off the paper, with a small lift between marks.
+              fraction =
+                  .72 * fraction + .28 * Curves.easeInOut.transform(fraction);
+            }
+          }
           if (fraction >= 1) {
             canvas.drawPath(shape.path, paint);
           } else if (fraction > 0) {
@@ -93,8 +119,11 @@ class GuidePreviewPainter extends CustomPainter {
               );
             } else {
               final metrics = shape.path.computeMetrics().toList();
-              for (final (j, metric) in metrics.indexed) {
-                final t = (fraction * metrics.length - j).clamp(0.0, 1.0);
+              final length = metrics.fold<double>(0, (n, m) => n + m.length);
+              var remaining = fraction * length;
+              for (final metric in metrics) {
+                final t = (remaining / metric.length).clamp(0.0, 1.0);
+                remaining -= metric.length;
                 if (t == 0) break;
                 canvas.drawPath(
                   metric.extractPath(0, metric.length * t),
@@ -104,11 +133,10 @@ class GuidePreviewPainter extends CustomPainter {
                   final tip = metric.getTangentForOffset(metric.length * t);
                   if (tip != null) {
                     cursor = tip.position;
-                    canvas.drawCircle(
-                      tip.position,
-                      1.55,
-                      Paint()..color = _current,
-                    );
+                    tilt = tip.vector.dx * .08;
+                    // Leave a short dark graphite point at the leading edge.
+                    canvas.drawCircle(tip.position, paint.strokeWidth * .48,
+                        Paint()..color = _pencil);
                   }
                 }
               }
@@ -120,8 +148,8 @@ class GuidePreviewPainter extends CustomPainter {
     if (pencil && cursor != null && progress < 1) {
       canvas.save();
       canvas.translate(cursor.dx, cursor.dy);
-      canvas.rotate(cursor.dx > 79 ? -.67 : .67);
-      if (cursor.dy < 18) canvas.rotate(math.pi);
+      canvas.scale(cursor.dx > 79 ? -1 : 1, cursor.dy < 18 ? -1 : 1);
+      canvas.rotate(.58 + tilt);
       final brush = Paint();
       final wood = Path()
         ..moveTo(0, 0)

@@ -19,7 +19,7 @@ class LineStudy extends StatefulWidget {
 
 class _LineStudyState extends State<LineStudy>
     with SingleTickerProviderStateMixin {
-  late final guide = lineGuide(widget.guide);
+  late final guide = widget.guide;
   late final strokes =
       List.generate(guide.steps.length, (_) => <PracticeStroke>[]);
   final voice = SpeechService();
@@ -27,6 +27,42 @@ class _LineStudyState extends State<LineStudy>
   int step = 0;
   int? pointer;
   bool narrate = false;
+  bool overview = false;
+  bool manualZoom = false;
+  static const full = Rect.fromLTWH(0, 0, 100, 100);
+
+  Rect get focus {
+    if (step < 2) return full;
+    final b = current.bounds;
+    final side = (b.longestSide + 20).clamp(42.0, 100.0);
+    if (side > 88) return full;
+    return Rect.fromLTWH((b.center.dx - side / 2).clamp(0, 100 - side),
+        (b.center.dy - side / 2).clamp(0, 100 - side), side, side);
+  }
+
+  // Transform the entire practice surface so hit tests travel through the
+  // same inverse transform. Stored strokes always stay in paper coordinates.
+  Widget framed(Widget child, Rect target) => ClipRect(
+      child: LayoutBuilder(
+          builder: (context, box) => TweenAnimationBuilder<Rect?>(
+              tween: RectTween(begin: full, end: overview ? full : target),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 380),
+              curve: Curves.easeInOutCubic,
+              child: child,
+              builder: (_, rect, content) {
+                final r = rect!;
+                final scale = 100 / r.width;
+                return Transform(
+                    alignment: Alignment.topLeft,
+                    transform: Matrix4.identity()
+                      ..translateByDouble(-r.left * box.maxWidth / r.width,
+                          -r.top * box.maxHeight / r.height, 0, 1)
+                      ..scaleByDouble(scale, scale, 1, 1),
+                    child: content);
+              })));
+
   bool drawing = false, paper = false, slow = false, hints = true;
   PracticeCheck? check;
   String? feedback;
@@ -41,7 +77,7 @@ class _LineStudyState extends State<LineStudy>
   }
 
   void play({bool resume = false}) {
-    final ms = (2200 + 400 * current.shapes.length).clamp(3000, 8500);
+    final ms = (1900 + 29 * current.times.last).round().clamp(3200, 15000);
     demo.duration = Duration(milliseconds: ms * (slow ? 2 : 1));
     demo.forward(from: resume ? demo.value : 0);
     if (narrate && !resume) voice.speak(current.text);
@@ -49,6 +85,7 @@ class _LineStudyState extends State<LineStudy>
 
   @override
   void dispose() {
+    rail.dispose();
     demo.dispose();
     voice.dispose();
     super.dispose();
@@ -58,12 +95,20 @@ class _LineStudyState extends State<LineStudy>
     voice.dispose();
     setState(() {
       step = index;
+      overview = false;
+      manualZoom = false;
       drawing = false;
       hints = true;
       pointer = null;
       check = null;
       feedback = null;
       play();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !rail.hasClients) return;
+      final p = rail.position;
+      rail.jumpTo((step * 72 + 36 - p.viewportDimension / 2)
+          .clamp(0.0, p.maxScrollExtent));
     });
   }
 
@@ -126,11 +171,17 @@ class _LineStudyState extends State<LineStudy>
       maxScale: 4,
       child: AnimatedBuilder(
           animation: demo,
-          builder: (_, child) => CustomPaint(
-                size: Size.infinite,
-                painter: GuidePreviewPainter(guide, step,
-                    progress: demo.value, pencil: true),
-              )));
+          builder: (_, child) {
+            final complete = last && demo.isCompleted && !manualZoom;
+            final progress = ((demo.value - .08) / .92).clamp(0.0, 1.0);
+            return framed(
+                CustomPaint(
+                  size: Size.infinite,
+                  painter: GuidePreviewPainter(guide, step,
+                      progress: progress, pencil: true),
+                ),
+                complete ? full : focus);
+          }));
 
   Widget controls() => drawing
       ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -211,7 +262,9 @@ class _LineStudyState extends State<LineStudy>
                             color: Colors.white,
                             child: Padding(
                                 padding: const EdgeInsets.all(8),
-                                child: drawing ? pad() : demonstration())))))),
+                                child: drawing
+                                    ? framed(pad(), focus)
+                                    : demonstration())))))),
         ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: controls()),
@@ -271,7 +324,7 @@ class _LineStudyState extends State<LineStudy>
   }
 
   Widget panel() => SingleChildScrollView(
-      key: ValueKey((step, drawing, paper)),
+      key: ValueKey(step),
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -332,11 +385,23 @@ class _LineStudyState extends State<LineStudy>
                 height: 1.3,
                 color: studioAccent,
                 fontWeight: FontWeight.w600)),
+        if (drawing && check != null)
+          Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(spacing: 16, children: [
+                Text('Lines covered  ${check!.coverage}%', style: studioLabel),
+                Text('Accuracy  ${check!.accuracy}%', style: studioLabel),
+              ])),
         const SizedBox(height: 14),
-        Row(children: [
-          for (int i = 0; i < guide.steps.length; i++)
-            Expanded(
-                child: Padding(
+        SizedBox(
+            height: 64,
+            child: ListView.builder(
+                key: ValueKey(step),
+                controller: rail,
+                scrollDirection: Axis.horizontal,
+                itemCount: guide.steps.length,
+                itemExtent: 72,
+                itemBuilder: (_, i) => Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 3),
                     child: Material(
                         color: Colors.white,
@@ -353,14 +418,12 @@ class _LineStudyState extends State<LineStudy>
                             child: Semantics(
                                 label: 'Step ${i + 1}',
                                 selected: i == step,
-                                child: SizedBox(
-                                    height: 58,
-                                    child: Padding(
-                                        padding: const EdgeInsets.all(6),
-                                        child: StudyArt(widget.guide,
-                                            stage: i)))))))),
-        ])
+                                child: Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: StudyArt(guide, stage: i))))))))
       ]));
+
+  final rail = ScrollController(keepScrollOffset: false);
 
   Widget actions() {
     final ready = paper || (drawing && feedback != null);
@@ -427,10 +490,31 @@ class _LineStudyState extends State<LineStudy>
     return Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
-            title: Text(guide.name, style: studioTitle.copyWith(fontSize: 22)),
+            title: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(guide.name,
+                    style: studioTitle.copyWith(fontSize: 22))),
             centerTitle: true,
             backgroundColor: Colors.white,
             actions: [
+              if (focus != full)
+                AnimatedBuilder(
+                    animation: demo,
+                    builder: (_, child) {
+                      final whole = overview ||
+                          (!drawing && last && demo.isCompleted && !manualZoom);
+                      return IconButton(
+                          tooltip:
+                              whole ? 'Zoom to detail' : 'Show whole picture',
+                          icon:
+                              Icon(whole ? Icons.zoom_in : Icons.zoom_out_map),
+                          onPressed: pointer == null
+                              ? () => setState(() {
+                                    manualZoom = true;
+                                    overview = !whole;
+                                  })
+                              : null);
+                    }),
               if (widget.allowTrace)
                 TextButton.icon(
                     onPressed: () => Navigator.pop(context, false),

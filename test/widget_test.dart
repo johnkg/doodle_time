@@ -7,6 +7,8 @@ import 'package:doodle_time/drawing_controller.dart';
 import 'package:doodle_time/drawing_store.dart';
 import 'package:doodle_time/guides.dart';
 import 'package:doodle_time/line_study.dart';
+import 'package:doodle_time/lesson_practice.dart';
+import 'package:doodle_time/guided_lesson.dart';
 import 'package:doodle_time/main.dart';
 import 'package:doodle_time/models.dart';
 import 'package:doodle_time/pages.dart';
@@ -131,12 +133,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guide').first);
     await tester.pumpAndSettle();
-    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    expect(find.text('STEP 1 OF 8'), findsOneWidget);
     await tester.tap(find.byTooltip('View reference'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Back to lesson'));
     await tester.pumpAndSettle();
-    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    expect(find.text('STEP 1 OF 8'), findsOneWidget);
   });
 
   test('only one turtle is listed and retired turtle drawings still restore',
@@ -180,7 +182,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Drawing guide'));
     await tester.pumpAndSettle();
-    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    expect(find.text('STEP 1 OF 8'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(
@@ -224,27 +226,89 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Drawing study'));
     await tester.pumpAndSettle();
-    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    expect(find.text('STEP 1 OF 8'), findsOneWidget);
   });
 
-  testWidgets('every line study shows the full guide in four stages',
+  testWidgets('every line study shows the full guide in eight stages',
       (tester) async {
     for (final g in drawingGuides) {
-      final stages = lineGuide(g).steps;
-      expect(stages, hasLength(4), reason: g.name);
-      expect(stages.expand((s) => s.shapes),
-          orderedEquals(g.steps.expand((s) => s.shapes)));
+      final stages = g.steps;
+      expect(stages, hasLength(8), reason: g.name);
+      expect(stages.map((s) => s.text).toSet(), hasLength(8), reason: g.name);
+      for (final step in stages) {
+        expect(PracticeCheck(step).samples, isNotEmpty,
+            reason: '${g.name}: ${step.text}');
+        expect(step.times.last, greaterThan(0));
+      }
       expect(
           stages.every((s) => s.text.isNotEmpty && s.shapes.isNotEmpty), isTrue,
           reason: g.name);
       await tester.pumpWidget(MaterialApp(
           home: Row(children: [
-        for (int i = 0; i < 4; i++) Expanded(child: StudyArt(g, stage: i))
+        for (int i = 0; i < 8; i++) Expanded(child: StudyArt(g, stage: i))
       ])));
-      expect(find.byType(StudyArt), findsNWidgets(4));
+      expect(find.byType(StudyArt), findsNWidgets(8));
       expect(find.byType(Image), findsNothing);
     }
   });
+  test(
+      'feedback distinguishes placement, proportions, omissions and stray lines',
+      () {
+    final check = PracticeCheck(GuideStep('box',
+        [GuideShape(Path()..addRect(const Rect.fromLTRB(30, 30, 70, 70)))]));
+    PracticeStroke box(double l, double t, double r, double b) =>
+        [Offset(l, t), Offset(r, t), Offset(r, b), Offset(l, b), Offset(l, t)];
+    final exact = box(30, 30, 70, 70);
+    expect(check.evaluate([exact]), contains('You followed'));
+    expect(check.coverage, 100);
+    expect(check.accuracy, 100);
+    expect(check.evaluate([box(20, 30, 60, 70)]), contains('right'));
+    expect(check.evaluate([box(20, 30, 80, 70)]), contains('Narrow'));
+    expect(check.evaluate([box(30, 40, 70, 60)]), contains('taller'));
+    expect(check.evaluate([box(40, 40, 60, 60)]), contains('larger'));
+    expect(check.evaluate([exact.sublist(0, 4)]), contains('orange dots'));
+    expect(check.missed, isNotEmpty);
+    expect(
+        check.evaluate([
+          exact,
+          [const Offset(30, 30), const Offset(70, 70), const Offset(30, 30)]
+        ]),
+        contains('shorter'));
+    expect(check.coverage, 100);
+    expect(check.accuracy, lessThan(75));
+    expect(check.missed, isEmpty);
+  });
+
+  testWidgets(
+      'detail zoom preserves practice coordinates and supports overview',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lesson = guidesByPicture['House']!;
+    await tester.pumpWidget(MaterialApp(home: LineStudy(lesson)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Step 3'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Try it'));
+    await tester.pumpAndSettle();
+    final pad = find.byKey(const ValueKey('lesson-pad'));
+    final size = tester.getSize(pad);
+    final mark = lesson.steps[2].bounds.center;
+    final location = tester
+        .renderObject<RenderBox>(pad)
+        .localToGlobal(mark * (size.width / 100));
+    await tester.tapAt(location);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show whole picture'));
+    await tester.pumpAndSettle();
+    final canvas = find.descendant(of: pad, matching: find.byType(CustomPaint));
+    final painter =
+        tester.widget<CustomPaint>(canvas).painter as PracticePainter;
+    expect((painter.strokes[2].single.single - mark).distance, lessThan(.01));
+    expect(find.byTooltip('Zoom to detail'), findsOneWidget);
+  });
+
   testWidgets('guided practice lets learners replay, check and retry strokes',
       (tester) async {
     await tester.pumpWidget(const KidsDrawApp());
@@ -284,7 +348,7 @@ void main() {
     expect(find.textContaining('You followed'), findsOneWidget);
     await tester.tap(find.text('Next step'));
     await tester.pumpAndSettle();
-    expect(find.text('STEP 2 OF 4'), findsOneWidget);
+    expect(find.text('STEP 2 OF 8'), findsOneWidget);
   });
 
   testWidgets('all paths list drawings and launch lessons from home',
@@ -306,7 +370,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start · Fish'));
     await tester.pumpAndSettle();
-    expect(find.text('STEP 1 OF 4'), findsOneWidget);
+    expect(find.text('STEP 1 OF 8'), findsOneWidget);
     await tester.tap(find.text('Trace'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Hide tracing guide'), findsOneWidget);
@@ -330,9 +394,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('On paper'));
       await tester.pumpAndSettle();
-      for (int i = 1; i <= 4; i++) {
-        expect(find.text('STEP $i OF 4'), findsOneWidget);
-        final button = find.text(i == 4 ? 'Finish study' : 'Next step');
+      for (int i = 1; i <= 8; i++) {
+        expect(find.text('STEP $i OF 8'), findsOneWidget);
+        final button = find.text(i == 8 ? 'Finish study' : 'Next step');
         await tester.ensureVisible(button);
         await tester.tap(button);
         await tester.pumpAndSettle();
@@ -584,7 +648,7 @@ void main() {
       final names = drawingGuides.map((g) => g.name).toSet();
       expect(names.length, drawingGuides.length);
       for (final g in drawingGuides) {
-        expect(g.steps.length, inInclusiveRange(3, 8), reason: g.name);
+        expect(g.steps.length, equals(8), reason: g.name);
         expect(g.level, inInclusiveRange(1, 3), reason: g.name);
         for (final s in g.steps) {
           expect(s.text, isNotEmpty, reason: g.name);
