@@ -15,6 +15,7 @@ import 'guide_painter.dart';
 import 'line_study.dart';
 import 'guided_lesson.dart';
 import 'guides.dart';
+import 'lesson_practice.dart';
 import 'models.dart';
 import 'pages.dart';
 import 'parental_gate.dart';
@@ -64,6 +65,7 @@ class _DrawScreenState extends State<DrawScreen> {
   int _step = 0;
   int _replay = 0;
   bool _trace = false;
+  bool _traceTips = true;
 
   /// True while the child draws on real paper: the lesson fills the screen
   /// and there is no canvas.
@@ -1149,6 +1151,17 @@ class _DrawScreenState extends State<DrawScreen> {
                                         child: CustomPaint(
                                             painter: GuidePreviewPainter(
                                                 _guide!, _step)))),
+                              if (_guide != null &&
+                                  _trace &&
+                                  _traceTips &&
+                                  _opacity > 0 &&
+                                  c.live != null &&
+                                  c.tool == Tool.brush)
+                                IgnorePointer(
+                                    child: CustomPaint(
+                                        painter: TraceCuePainter(
+                                            _guide!.steps[_step],
+                                            c.live!.points.last))),
                             ]),
                           );
                         },
@@ -1177,6 +1190,13 @@ class _DrawScreenState extends State<DrawScreen> {
                               _trace = true;
                               _opacity = v;
                             });
+                            refresh(() {});
+                          }),
+                      SwitchListTile(
+                          title: const Text('Live tracing tips'),
+                          value: _traceTips,
+                          onChanged: (v) {
+                            setState(() => _traceTips = v);
                             refresh(() {});
                           }),
                       const Text(

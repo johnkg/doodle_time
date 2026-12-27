@@ -4,6 +4,34 @@ import 'package:flutter/material.dart';
 import 'guides.dart';
 import 'studio_style.dart';
 
+enum Issue { none, position, proportion, incomplete, accuracy }
+
+/// Compare only the moving tip to the current step. A full coverage check
+/// would incorrectly flag all the lines the learner has yet to reach.
+class TipCue {
+  const TipCue(this.tip, this.nearest, this.distance, this.tolerance);
+  final Offset tip, nearest;
+  final double distance, tolerance;
+  bool get close => distance <= tolerance;
+  String get message {
+    if (close) return 'On track. Keep that line steady.';
+    final d = nearest - tip;
+    final way = d.dx.abs() > d.dy.abs()
+        ? (d.dx > 0 ? 'right' : 'left')
+        : (d.dy > 0 ? 'down' : 'up');
+    return 'Move $way toward the orange ring.';
+  }
+
+  void paint(Canvas canvas) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .65
+      ..color = close ? studioAccent : const Color(0xffdd5d1e);
+    if (!close) canvas.drawLine(tip, nearest, paint);
+    canvas.drawCircle(close ? tip : nearest, 1.55, paint);
+  }
+}
+
 typedef PracticeStroke = List<Offset>;
 
 /// Path samples and strokes share the guide's 100 × 100 coordinate system.
@@ -24,6 +52,22 @@ class PracticeCheck {
 
   final Rect target;
   late final double tolerance = (target.longestSide * .055).clamp(1.8, 4);
+  Issue issue = Issue.none;
+  TipCue? cue(Offset tip) {
+    if (samples.isEmpty) return null;
+    Offset nearest = samples.first;
+    double best = double.infinity;
+    for (final sample in samples) {
+      final d = (sample - tip).distanceSquared;
+      if (d < best) {
+        nearest = sample;
+        best = d;
+      }
+    }
+    return TipCue(
+        tip, nearest, math.sqrt(best), math.sqrt(tolerance * tolerance + 2.25));
+  }
+
   int coverage = 0;
   int accuracy = 0;
   final samples = <Offset>[];
@@ -52,10 +96,12 @@ class PracticeCheck {
   }
 
   String evaluate(List<PracticeStroke> strokes) {
+    issue = Issue.none;
     missed.clear();
     coverage = accuracy = 0;
     final lines = strokes.where((s) => s.isNotEmpty).toList();
     if (lines.isEmpty || samples.isEmpty) {
+      issue = Issue.incomplete;
       return 'Try following the pale lines first.';
     }
     final limit = tolerance * tolerance;
@@ -92,20 +138,25 @@ class PracticeCheck {
         final direction = delta.dx.abs() > delta.dy.abs()
             ? (delta.dx > 0 ? 'right' : 'left')
             : (delta.dy > 0 ? 'down' : 'up');
+        issue = Issue.position;
         return 'The size looks close. Move the shape a little $direction.';
       }
       if (w > 1.27 && h > 1.27) {
+        issue = Issue.proportion;
         return 'Try a smaller shape. Bring all four edges inward.';
       }
       if (w < .73 && h < .73) {
+        issue = Issue.proportion;
         return 'Make the shape larger. Reach toward the orange dots.';
       }
       if (w / h > 1.35) {
+        issue = Issue.proportion;
         return w > 1.22
             ? 'Narrow the shape. Bring the sides closer together.'
             : 'Stretch the shape a little taller.';
       }
       if (h / w > 1.35) {
+        issue = Issue.proportion;
         return h > 1.22
             ? 'Shorten the shape from top to bottom.'
             : 'Widen the shape a little on both sides.';
@@ -123,9 +174,11 @@ class PracticeCheck {
                   : gap.dx > 65
                       ? 'on the right'
                       : 'in the middle';
+      issue = Issue.incomplete;
       return 'Look $area. Follow the orange dots to add the missing lines.';
     }
     if (accuracy < 75) {
+      issue = Issue.accuracy;
       return 'You found the outline. Use shorter strokes to stay closer to its curves.';
     }
     return 'You followed the main lines. Ready to move on?';
@@ -134,7 +187,9 @@ class PracticeCheck {
 
 class PracticePainter extends CustomPainter {
   PracticePainter(
-      this.guide, this.stage, this.strokes, this.showGuide, this.check);
+      this.guide, this.stage, this.strokes, this.showGuide, this.check,
+      {this.cue});
+  final TipCue? cue;
   final DrawingGuide guide;
   final int stage;
   final List<List<PracticeStroke>> strokes;
@@ -184,9 +239,39 @@ class PracticePainter extends CustomPainter {
     for (final point in check?.missed ?? const <Offset>[]) {
       canvas.drawCircle(point, .56, hint);
     }
+    cue?.paint(canvas);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(PracticePainter oldDelegate) => true;
+}
+
+/// Draw above the tracing layer, outside the exported artwork.
+class TraceCuePainter extends CustomPainter {
+  TraceCuePainter(this.step, this.point);
+  final GuideStep step;
+  final Offset point;
+  static final _checks = Expando<PracticeCheck>();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.shortestSide / 100;
+    if (scale <= 0) return;
+    final origin =
+        Offset((size.width - 100 * scale) / 2, (size.height - 100 * scale) / 2);
+    final tip =
+        (Offset(point.dx * size.width, point.dy * size.height) - origin) /
+            scale;
+    final cue = (_checks[step] ??= PracticeCheck(step)).cue(tip);
+    canvas.save();
+    canvas.translate(origin.dx, origin.dy);
+    canvas.scale(scale);
+    cue?.paint(canvas);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(TraceCuePainter old) =>
+      old.point != point || old.step != step;
 }

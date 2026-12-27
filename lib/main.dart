@@ -5,10 +5,12 @@ import 'drawing_store.dart';
 import 'emoji_font.dart';
 import 'studio.dart';
 import 'pages.dart';
+import 'coach.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Future.wait([loadEmojiFont(), loadColoringPages()]);
+  await Future.wait(
+      [loadEmojiFont(), loadColoringPages(), CoachHistory.local.restore()]);
   runApp(
     KidsDrawApp(
       store: PrefsDrawingStore(),

@@ -8,6 +8,7 @@ import 'lesson_practice.dart';
 import 'drawing_controller.dart';
 import 'models.dart';
 import 'portfolio.dart';
+import 'coach.dart';
 import 'line_study.dart';
 import 'speech_service.dart';
 import 'studio_style.dart';
@@ -67,7 +68,48 @@ class _LineStudyState extends State<LineStudy>
               })));
 
   bool drawing = false, paper = false, slow = false, hints = true;
+  final history = CoachHistory.local;
+  late final exercise = courseFor(guide) != null;
+  bool live = true;
+  bool manualSpeed = false;
+  bool autoSlow = false;
+  PracticeCheck? target;
+  TipCue? cue;
   PracticeCheck? check;
+  Attempt? result;
+  void follow(Offset p) {
+    if (!live || !hints) return;
+    cue = (target ??= PracticeCheck(current)).cue(p);
+  }
+
+  void adapt() {
+    final recent = history.recent.firstOrNull;
+    autoSlow = !manualSpeed &&
+        recent != null &&
+        recent.issue != Issue.none &&
+        (recent.name == guide.name ||
+            recent.skill == skillFor(guide, step, Issue.none));
+    if (!manualSpeed) slow = autoSlow;
+  }
+
+  Future<void> warmup() async {
+    final attempt = result;
+    if (attempt == null) return;
+    voice.dispose();
+    final complete = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                LineStudy(history.suggested(attempt), allowTrace: false)));
+    if (mounted && complete == true) {
+      setState(() {
+        feedback =
+            'Back to your drawing. Retry this step or continue when ready.';
+        result = null;
+      });
+    }
+  }
+
   String? feedback;
   bool get last => step == guide.steps.length - 1;
   GuideStep get current => guide.steps[step];
@@ -76,6 +118,7 @@ class _LineStudyState extends State<LineStudy>
   @override
   void initState() {
     super.initState();
+    adapt();
     play();
   }
 
@@ -98,6 +141,10 @@ class _LineStudyState extends State<LineStudy>
     voice.dispose();
     setState(() {
       step = index;
+      cue = null;
+      result = null;
+      target = null;
+      adapt();
       overview = false;
       manualZoom = false;
       drawing = false;
@@ -123,6 +170,11 @@ class _LineStudyState extends State<LineStudy>
     }
     if (saving) return;
     saving = true;
+    if (exercise) {
+      await history.finish(guide);
+      if (mounted) Navigator.pop(context, true);
+      return;
+    }
     // Practice is in the same square coordinate space at every zoom.
     // Only archive the artist's own marks, leaving out construction strokes.
     final work = DrawingController()..aspect = 1;
@@ -164,6 +216,8 @@ class _LineStudyState extends State<LineStudy>
     setState(() {
       check = null;
       feedback = null;
+      result = null;
+      cue = null;
       update();
     });
   }
@@ -186,13 +240,20 @@ class _LineStudyState extends State<LineStudy>
             onPointerDown: (event) {
               if (pointer != null) return;
               pointer = event.pointer;
-              edit(() => marks.add([point(event.localPosition)]));
+              edit(() {
+                final p = point(event.localPosition);
+                marks.add([p]);
+                follow(p);
+              });
             },
             onPointerMove: (event) {
               if (pointer != event.pointer) return;
               final next = point(event.localPosition);
               if ((next - marks.last.last).distance > .35) {
-                setState(() => marks.last.add(next));
+                setState(() {
+                  marks.last.add(next);
+                  follow(next);
+                });
               }
             },
             onPointerUp: (event) {
@@ -203,7 +264,8 @@ class _LineStudyState extends State<LineStudy>
             },
             child: CustomPaint(
                 size: box.biggest,
-                painter: PracticePainter(guide, step, strokes, hints, check)));
+                painter: PracticePainter(guide, step, strokes, hints, check,
+                    cue: drawing && hints && live ? cue : null)));
       });
 
   Widget demonstration() => InteractiveViewer(
@@ -224,36 +286,52 @@ class _LineStudyState extends State<LineStudy>
           }));
 
   Widget controls() => drawing
-      ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          TextButton.icon(
-              onPressed: () {
-                setState(() {
-                  drawing = false;
-                  pointer = null;
-                  play();
-                });
-              },
-              icon: const Icon(Icons.replay),
-              label: const Text('Watch again')),
-          IconButton(
-              tooltip: hints ? 'Hide guide' : 'Show guide',
-              onPressed: () => setState(() => hints = !hints),
-              icon: Icon(hints
-                  ? Icons.visibility_outlined
-                  : Icons.visibility_off_outlined)),
-          IconButton(
-              tooltip: 'Undo stroke',
-              onPressed: marks.isEmpty || pointer != null
-                  ? null
-                  : () => edit(() => marks.removeLast()),
-              icon: const Icon(Icons.undo)),
-          IconButton(
-              tooltip: 'Retry step',
-              onPressed: marks.isEmpty || pointer != null
-                  ? null
-                  : () => edit(marks.clear),
-              icon: const Icon(Icons.refresh)),
-        ])
+      ? FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            TextButton.icon(
+                onPressed: () {
+                  setState(() {
+                    drawing = false;
+                    pointer = null;
+                    play();
+                  });
+                },
+                icon: const Icon(Icons.replay),
+                label: const Text('Watch again')),
+            IconButton(
+                tooltip: hints ? 'Hide guide' : 'Show guide',
+                onPressed: () => setState(() {
+                      hints = !hints;
+                      cue = null;
+                    }),
+                icon: Icon(hints
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined)),
+            IconButton(
+                tooltip: live ? 'Mute live tips' : 'Enable live tips',
+                onPressed: () => setState(() {
+                      live = !live;
+                      cue = null;
+                    }),
+                icon: Icon(
+                    live
+                        ? Icons.tips_and_updates_outlined
+                        : Icons.lightbulb_outline,
+                    color: live ? studioAccent : null)),
+            IconButton(
+                tooltip: 'Undo stroke',
+                onPressed: marks.isEmpty || pointer != null
+                    ? null
+                    : () => edit(() => marks.removeLast()),
+                icon: const Icon(Icons.undo)),
+            IconButton(
+                tooltip: 'Retry step',
+                onPressed: marks.isEmpty || pointer != null
+                    ? null
+                    : () => edit(marks.clear),
+                icon: const Icon(Icons.refresh)),
+          ]))
       : AnimatedBuilder(
           animation: demo,
           builder: (_, child) => Row(children: [
@@ -285,6 +363,8 @@ class _LineStudyState extends State<LineStudy>
                 )),
                 TextButton(
                     onPressed: () => setState(() {
+                          manualSpeed = true;
+                          autoSlow = false;
                           slow = !slow;
                           if (demo.isAnimating) play(resume: true);
                         }),
@@ -320,7 +400,17 @@ class _LineStudyState extends State<LineStudy>
       return 'Copy this step on paper. Check the size and position before moving on.';
     }
     if (drawing) {
-      return 'Draw over the pale lines, or hide the guide to try it yourself.';
+      if (live && hints && cue != null) return cue!.message;
+      if (!hints) return 'Draw from memory. Show the guide to compare.';
+      return live
+          ? 'Follow the pale lines. An orange ring will guide you back.'
+          : 'Draw over the pale lines, or hide the guide to try it yourself.';
+    }
+    if (autoSlow) {
+      return 'Playing at half speed after your last check. Tap 0.5× to speed up.';
+    }
+    if (history.confident) {
+      return 'Three strong checks in a row. Try hiding the guide during practice.';
     }
     return 'Watch the new strokes. Replay or slow them down when you need to.';
   }
@@ -425,6 +515,14 @@ class _LineStudyState extends State<LineStudy>
                 height: 1.3,
                 color: studioAccent,
                 fontWeight: FontWeight.w600)),
+        if (drawing &&
+            !exercise &&
+            result != null &&
+            result!.issue != Issue.none)
+          TextButton.icon(
+              onPressed: warmup,
+              icon: const Icon(Icons.school_outlined),
+              label: Text('Practice ${history.suggested(result!).name}')),
         if (drawing && check != null)
           Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -506,6 +604,9 @@ class _LineStudyState extends State<LineStudy>
                                   setState(() {
                                     check = PracticeCheck(current);
                                     feedback = check!.evaluate(marks);
+                                    cue = null;
+                                    history.record(guide, step, check!);
+                                    result = history.recent.first;
                                     if (narrate) voice.speak(feedback!);
                                   });
                                 },
@@ -555,7 +656,7 @@ class _LineStudyState extends State<LineStudy>
                                   })
                               : null);
                     }),
-              if (widget.allowTrace)
+              if (widget.allowTrace && !exercise)
                 TextButton.icon(
                     onPressed: () => Navigator.pop(context, false),
                     icon: const Icon(Icons.edit_outlined),
