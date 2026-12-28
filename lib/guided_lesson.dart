@@ -16,8 +16,10 @@ import 'speech_service.dart';
 import 'studio_style.dart';
 
 class LineStudy extends StatefulWidget {
-  const LineStudy(this.guide, {super.key, this.allowTrace = true});
-  final bool allowTrace;
+  const LineStudy(this.guide,
+      {super.key, this.allowTrace = true, this.independent = false});
+  final bool allowTrace, independent;
+
   final DrawingGuide guide;
   @override
   State<LineStudy> createState() => _LineStudyState();
@@ -154,6 +156,7 @@ class _LineStudyState extends State<LineStudy>
   @override
   void initState() {
     super.initState();
+    hints = !widget.independent;
     adapt();
     play();
   }
@@ -185,7 +188,8 @@ class _LineStudyState extends State<LineStudy>
       overview = false;
       manualZoom = false;
       drawing = false;
-      hints = true;
+      hints = !widget.independent;
+      interactive = interactive && hints;
       pointer = null;
       check = null;
       feedback = null;
@@ -200,13 +204,45 @@ class _LineStudyState extends State<LineStudy>
   }
 
   bool saving = false;
+  int furthest = 0;
+  Future<bool> selfCheck() async {
+    return await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                    scrollable: true,
+                    title: const Text('Check your drawing'),
+                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                      SizedBox.square(dimension: 180, child: reference()),
+                      Text(studioChecks[guide.name] ??
+                          'Look at the big shapes first. Would you change anything?'),
+                    ]),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Keep working')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Finish drawing'))
+                    ])) ??
+        false;
+  }
+
   Future<void> advance() async {
     if (!last) {
+      if (step == furthest) furthest++;
       change(step + 1);
       return;
     }
     if (saving) return;
     saving = true;
+    if (widget.independent) {
+      final confirmed = await selfCheck();
+      if (!mounted) return;
+      if (!confirmed) {
+        saving = false;
+        return;
+      }
+    }
     if (exercise) {
       await history.finish(guide);
       if (mounted) Navigator.pop(context, true);
@@ -453,6 +489,9 @@ class _LineStudyState extends State<LineStudy>
           ? 'Follow the pale lines. An orange ring will guide you back.'
           : 'Draw over the pale lines, or hide the guide to try it yourself.';
     }
+    if (widget.independent) {
+      return "Master challenge. Watch, then draw from memory or on paper.";
+    }
     if (autoSlow) {
       return 'Playing at half speed after your last check. Tap 0.5× to speed up.';
     }
@@ -627,7 +666,9 @@ class _LineStudyState extends State<LineStudy>
                             borderRadius: BorderRadius.circular(12)),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                            onTap: () => change(i),
+                            onTap: widget.independent && i > furthest
+                                ? null
+                                : () => change(i),
                             child: Semantics(
                                 label: 'Step ${i + 1}',
                                 selected: i == step,
