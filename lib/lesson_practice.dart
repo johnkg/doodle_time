@@ -84,7 +84,7 @@ class PracticeCheck {
 
   // Sample by distance so a quick straight stroke counts as much as a slow
   // stroke with many pointer events. Include both endpoints of every mark.
-  Iterable<Offset> _resample(PracticeStroke stroke) sync* {
+  Iterable<Offset> resample(PracticeStroke stroke) sync* {
     yield stroke.first;
     for (var i = 1; i < stroke.length; i++) {
       final a = stroke[i - 1], b = stroke[i];
@@ -118,7 +118,7 @@ class PracticeCheck {
       if (!covered) missed.add(point);
     }
     coverage = (100 * (1 - missed.length / samples.length)).round();
-    final marks = lines.expand(_resample).toList();
+    final marks = lines.expand(resample).toList();
     final inside = marks
         .where(
             (p) => samples.any((t) => (p - t).distanceSquared <= limit + 2.25))
