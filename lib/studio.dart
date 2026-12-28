@@ -6,6 +6,8 @@ import 'activities.dart';
 import 'stories.dart';
 import 'academy.dart';
 import 'coach.dart';
+import 'course.dart';
+import 'atelier.dart';
 import 'learning.dart';
 import 'pages.dart';
 import 'coloring_gallery.dart';
@@ -30,6 +32,44 @@ class Studio extends StatefulWidget {
 
 class _StudioState extends State<Studio> {
   Set<String> done = {};
+  final music = StudioMusic();
+  @override
+  void dispose() {
+    music.dispose();
+    super.dispose();
+  }
+
+  Future<void> course() async {
+    await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PathCourse(track, () => done, study)));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> room() async {
+    final target = await Navigator.push<RoomAction>(
+        context,
+        MaterialPageRoute(
+            builder: (_) => Atelier(
+                name: widget.family?.current.name ?? 'Artist',
+                music: music,
+                level: rewards.level,
+                guide: lessons.firstWhere((g) => !done.contains(g.name),
+                    orElse: () => lessons.last))));
+    if (!mounted || target == null) return;
+    switch (target) {
+      case RoomAction.course:
+        await course();
+      case RoomAction.sketch:
+        await sketch();
+      case RoomAction.stories:
+        await activity(Stories(done));
+      case RoomAction.design:
+        await activity(CreativeStudio(rewards.level));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -284,9 +324,12 @@ class _StudioState extends State<Studio> {
     await study(lessons[i]);
   }
 
-  Future<void> study(DrawingGuide g) async {
+  Future<void> study(DrawingGuide g, {bool independent = false}) async {
     final finished = await Navigator.push<bool>(
-        context, MaterialPageRoute(builder: (_) => LineStudy(g)));
+        context,
+        MaterialPageRoute(
+            builder: (_) => LineStudy(g,
+                allowTrace: !independent, independent: independent)));
     if (!mounted || finished == null) return;
     if (!finished) {
       await sketch(g);
@@ -326,6 +369,9 @@ class _StudioState extends State<Studio> {
 
   @override
   Widget build(BuildContext context) {
+    final units = curriculum[track.name]!;
+    final unit = units[currentUnit(units, done)];
+    final stage = unit.stage(done, CoachHistory.local.completed);
     final count = lessons.where((g) => done.contains(g.name)).length;
     final next = lessons.indexWhere((g) => !done.contains(g.name));
     final focus = next < 0 ? 0 : next;
@@ -378,6 +424,35 @@ class _StudioState extends State<Studio> {
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.bold))),
         ]);
+    final artistPanel = Column(children: [
+      RoomBanner(onTap: room, music: music),
+      const SizedBox(height: 10),
+      extras(),
+    ]);
+    final pathPanel = Column(children: [
+      selector(),
+      const SizedBox(height: 8),
+      Material(
+          color: studioInk,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: ListTile(
+              onTap: course,
+              leading:
+                  const Icon(Icons.route_outlined, color: Color(0xffa4e7ce)),
+              title: Text('${track.name} course',
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                  '${[
+                    "Learn",
+                    "Practice",
+                    "Master",
+                    "Review"
+                  ][stage]} · ${unit.title}',
+                  style: const TextStyle(color: Color(0xffb9e6d8))),
+              trailing: const Icon(Icons.chevron_right, color: Colors.white))),
+    ]);
     return Scaffold(
         backgroundColor: studioPaper,
         body: SafeArea(
@@ -422,9 +497,18 @@ class _StudioState extends State<Studio> {
                                 label: const Text('Sketchbook')),
                           ]),
                           const SizedBox(height: 16),
-                          extras(),
-                          const SizedBox(height: 12),
-                          selector(),
+                          if (narrow) ...[
+                            artistPanel,
+                            const SizedBox(height: 12),
+                            pathPanel,
+                          ] else
+                            Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: artistPanel),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: pathPanel),
+                                ]),
                           const SizedBox(height: 8),
                           Material(
                               color: Colors.white,

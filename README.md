@@ -22,6 +22,22 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
+### My studio
+
+Open My studio on Home. Tap the window to switch between morning, sunset and moonlight, the lamp for desk lighting, or the cat to wake it. The easel displays your next path drawing or a saved artwork. Each artist keeps their own view, lighting and easel selection on this device. Tap the hand icon to hide or show markers.
+
+Use the books for stories, the notebook for Sketchbook and the pencil cup for Creative Studio. The radio plays an original instrumental loop. Music starts off, continues while drawing and stops when switching artists. Pause it from the room or Home. The room gains flowers at level 2, star lights at level 3 and a patterned desk mat at level 5.
+
+### Learn, practice and master
+
+Select a path and open its course, or use the course button inside My studio. The nine paths group all 118 drawings into 28 skill units. Each unit has three stages.
+
+1. Learn with a three-step technique exercise. Completed exercises carry across units.
+2. Practice with one drawing, or two different drawings when there are four or more practice choices.
+3. Master the skill on a separate subject. The on-screen guide starts hidden for each step. You can bring it back when needed or draw on paper. Review the final picture before finishing.
+
+Completed drawings already in the artist's progress count toward the course. You can switch units, revisit any unlocked stage or follow the original drawing order from Home. The course opens at the first unfinished unit in that path.
+
 ### Artists and activities
 
 - Pick a symbol, nickname, starting path, experience level and activity during setup. Skip uses the default artist. The first profile keeps the previous device drawings and progress.
