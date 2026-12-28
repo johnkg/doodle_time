@@ -146,36 +146,40 @@ class GuidePreviewPainter extends CustomPainter {
       }
     }
     if (pencil && cursor != null && progress < 1) {
-      canvas.save();
-      canvas.translate(cursor.dx, cursor.dy);
-      canvas.scale(cursor.dx > 79 ? -1 : 1, cursor.dy < 18 ? -1 : 1);
-      canvas.rotate(.58 + tilt);
-      final brush = Paint();
-      final wood = Path()
-        ..moveTo(0, 0)
-        ..lineTo(-1.6, -5)
-        ..lineTo(1.6, -5)
-        ..close();
-      canvas.drawPath(wood, brush..color = const Color(0xffe7bd91));
-      canvas.drawPath(
-          Path()
-            ..moveTo(0, 0)
-            ..lineTo(-.65, -2)
-            ..lineTo(.65, -2)
-            ..close(),
-          brush..color = _pencil);
-      canvas.drawRect(const Rect.fromLTRB(-1.6, -20, 1.6, -5),
-          brush..color = const Color(0xff007869));
-      canvas.drawRect(const Rect.fromLTRB(-1.25, -20, -.45, -5),
-          brush..color = const Color(0xff46b7a8));
-      canvas.drawRect(const Rect.fromLTRB(-1.6, -21.6, 1.6, -20),
-          brush..color = const Color(0xffd5b26d));
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(const Rect.fromLTRB(-1.6, -24, 1.6, -21.6),
-              const Radius.circular(.6)),
-          brush..color = const Color(0xffde8768));
-      canvas.restore();
+      paintPencil(canvas, cursor, tilt);
     }
+    canvas.restore();
+  }
+
+  static void paintPencil(Canvas canvas, Offset cursor, double tilt) {
+    canvas.save();
+    canvas.translate(cursor.dx, cursor.dy);
+    canvas.scale(cursor.dx > 79 ? -1 : 1, cursor.dy < 18 ? -1 : 1);
+    canvas.rotate(.58 + tilt);
+    final brush = Paint();
+    final wood = Path()
+      ..moveTo(0, 0)
+      ..lineTo(-1.6, -5)
+      ..lineTo(1.6, -5)
+      ..close();
+    canvas.drawPath(wood, brush..color = const Color(0xffe7bd91));
+    canvas.drawPath(
+        Path()
+          ..moveTo(0, 0)
+          ..lineTo(-.65, -2)
+          ..lineTo(.65, -2)
+          ..close(),
+        brush..color = _pencil);
+    canvas.drawRect(const Rect.fromLTRB(-1.6, -20, 1.6, -5),
+        brush..color = const Color(0xff007869));
+    canvas.drawRect(const Rect.fromLTRB(-1.25, -20, -.45, -5),
+        brush..color = const Color(0xff46b7a8));
+    canvas.drawRect(const Rect.fromLTRB(-1.6, -21.6, 1.6, -20),
+        brush..color = const Color(0xffd5b26d));
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(const Rect.fromLTRB(-1.6, -24, 1.6, -21.6),
+            const Radius.circular(.6)),
+        brush..color = const Color(0xffde8768));
     canvas.restore();
   }
 

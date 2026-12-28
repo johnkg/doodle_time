@@ -188,7 +188,8 @@ class PracticeCheck {
 class PracticePainter extends CustomPainter {
   PracticePainter(
       this.guide, this.stage, this.strokes, this.showGuide, this.check,
-      {this.cue});
+      {this.cue, this.artistOnly = false});
+  final bool artistOnly;
   final TipCue? cue;
   final DrawingGuide guide;
   final int stage;
@@ -206,7 +207,7 @@ class PracticePainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     for (var i = 0; i <= stage; i++) {
       final current = i == stage;
-      if (showGuide || (!current && strokes[i].isEmpty)) {
+      if (showGuide || (!artistOnly && !current && strokes[i].isEmpty)) {
         for (final shape in guide.steps[i].shapes) {
           if (stage == guide.steps.length - 1 &&
               shape.kind == GuideKind.guide) {
