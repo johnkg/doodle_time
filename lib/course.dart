@@ -301,20 +301,24 @@ class _PathCourseState extends State<PathCourse> {
           const SizedBox(height: 8),
           Text(detail, style: const TextStyle(color: studioInk, height: 1.4)),
           for (final g in options)
-            ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: SizedBox.square(dimension: 54, child: StudyArt(g)),
-                title: Text(g.name),
-                enabled: !locked,
-                trailing: Icon(
-                    (n == 0 ? CoachHistory.local.completed : widget.progress())
-                            .contains(g.name)
-                        ? Icons.check_circle
-                        : locked
-                            ? Icons.lock_outline
-                            : Icons.play_circle_outline,
-                    color: locked ? Colors.grey : studioAccent),
-                onTap: locked ? null : () => launch(g))
+            Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: SizedBox.square(dimension: 54, child: StudyArt(g)),
+                    title: Text(g.name),
+                    enabled: !locked,
+                    trailing: Icon(
+                        (n == 0
+                                    ? CoachHistory.local.completed
+                                    : widget.progress())
+                                .contains(g.name)
+                            ? Icons.check_circle
+                            : locked
+                                ? Icons.lock_outline
+                                : Icons.play_circle_outline,
+                        color: locked ? Colors.grey : studioAccent),
+                    onTap: locked ? null : () => launch(g)))
         ]));
   }
 
