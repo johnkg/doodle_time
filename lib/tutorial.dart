@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'lesson_practice.dart';
+import 'guide_painter.dart';
 import 'studio_style.dart';
 
 /// Split the demonstration in pencil order, including long continuous curves.
@@ -64,7 +65,8 @@ class Tutorial {
 }
 
 class TutorialPainter extends CustomPainter {
-  TutorialPainter(this.tutorial);
+  TutorialPainter(this.tutorial, [this.playback]) : super(repaint: playback);
+  final Animation<double>? playback;
   final Tutorial tutorial;
   @override
   void paint(Canvas canvas, Size size) {
@@ -85,6 +87,28 @@ class TutorialPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = .7);
     canvas.drawCircle(start, .95, pen..style = PaintingStyle.fill);
+    final animation = playback;
+    if (animation != null && animation.status == AnimationStatus.forward) {
+      final distance = animation.value * (points.length - 1);
+      final index = distance.floor();
+      final next = points[(index + 1).clamp(0, points.length - 1)];
+      // A gap can span a completed section or a pencil lift. Never draw a
+      // straight line across it.
+      final tip = (next - points[index]).distance > 3.1
+          ? points[index]
+          : Offset.lerp(points[index], next, distance - index)!;
+      final brush = Paint()
+        ..color = const Color(0xffed732b)
+        ..strokeWidth = 1.1
+        ..strokeCap = StrokeCap.round;
+      for (var i = 0; i <= index; i++) {
+        final end = i == index ? tip : points[i + 1];
+        if ((end - points[i]).distance <= 3.1) {
+          canvas.drawLine(points[i], end, brush);
+        }
+      }
+      GuidePreviewPainter.paintPencil(canvas, tip, 0);
+    }
     canvas.restore();
   }
 

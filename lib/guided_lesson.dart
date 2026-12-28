@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'coloring_gallery.dart';
@@ -5,6 +7,8 @@ import 'pages.dart';
 import 'guide_painter.dart';
 import 'guides.dart';
 import 'lesson_practice.dart';
+import 'lesson_comparison.dart';
+import 'lesson_draft.dart';
 import 'drawing_controller.dart';
 import 'models.dart';
 import 'portfolio.dart';
@@ -25,8 +29,94 @@ class LineStudy extends StatefulWidget {
   State<LineStudy> createState() => _LineStudyState();
 }
 
-class _LineStudyState extends State<LineStudy>
-    with SingleTickerProviderStateMixin {
+class _LineStudyState extends State<LineStudy> with TickerProviderStateMixin {
+  late final segment = AnimationController(vsync: this);
+  late final draft = LessonDraft(guide, widget.independent);
+  late final undone =
+      List.generate(guide.steps.length, (_) => <List<PracticeStroke>>[]);
+  bool touched = false, storageWarning = false;
+  void checkpoint() {
+    resumed = false;
+    touched = true;
+    if (saving) return;
+    draft
+      ..step = step
+      ..furthest = furthest
+      ..paper = paper
+      ..drawing = drawing
+      ..interactive = interactive
+      ..hints = hints;
+    final empty =
+        step == 0 && furthest == 0 && !paper && strokes.every((s) => s.isEmpty);
+    draft.write(empty ? null : draft.encode(strokes)).then((ok) {
+      if (!ok && mounted && !storageWarning) {
+        storageWarning = true;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Could not save your place. Check device storage.')));
+      }
+    });
+  }
+
+  Future<void> restore() async {
+    if (!await draft.read() || !mounted || touched || pointer != null) return;
+    change(draft.step);
+    setState(() {
+      for (final (i, layer) in draft.layers.indexed) {
+        strokes[i].addAll(layer);
+      }
+      resumed = true;
+      furthest = draft.furthest;
+      paper = draft.paper;
+      drawing = draft.drawing;
+      hints = draft.hints;
+      interactive = draft.interactive;
+      if (drawing) {
+        demo.stop();
+        refreshTutorial();
+      } else if (paper) {
+        demo.value = 1;
+      }
+    });
+  }
+
+  bool resumed = false;
+  Future<void> restart() async {
+    if (!mounted) return;
+    final reset = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+                title: const Text('Start over?'),
+                content: const Text(
+                    'This clears the unfinished steps in this lesson.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Cancel')),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Start over')),
+                ]));
+    if (!mounted || reset != true) return;
+    for (final layer in strokes) {
+      layer.clear();
+    }
+    for (final layer in undone) {
+      layer.clear();
+    }
+    interactive = false;
+    paper = false;
+    furthest = 0;
+    change(0);
+    checkpoint();
+  }
+
+  void showPart() {
+    final n = tutorial!.remaining.length;
+    segment.duration =
+        Duration(milliseconds: (n * 125).clamp(1400, 6200) * (slow ? 2 : 1));
+    segment.forward(from: 0);
+  }
+
   late final guide = widget.guide;
   late final strokes =
       List.generate(guide.steps.length, (_) => <PracticeStroke>[]);
@@ -86,8 +176,14 @@ class _LineStudyState extends State<LineStudy>
       tutorial = null;
       return;
     }
+    final lastPart = tutorial?.part;
     final session = tutorial ??= Tutorial(target ??= PracticeCheck(current));
     session.update(marks);
+    if (!session.done &&
+        session.part != lastPart &&
+        !MediaQuery.disableAnimationsOf(context)) {
+      showPart();
+    }
     if (narrate) voice.speak(session.instruction);
   }
 
@@ -100,6 +196,7 @@ class _LineStudyState extends State<LineStudy>
         refreshTutorial();
       }
     });
+    checkpoint();
   }
 
   TipCue? cue;
@@ -159,6 +256,7 @@ class _LineStudyState extends State<LineStudy>
     hints = !widget.independent;
     adapt();
     play();
+    restore();
   }
 
   void play({bool resume = false}) {
@@ -170,6 +268,7 @@ class _LineStudyState extends State<LineStudy>
 
   @override
   void dispose() {
+    segment.dispose();
     rail.dispose();
     demo.dispose();
     voice.dispose();
@@ -177,6 +276,7 @@ class _LineStudyState extends State<LineStudy>
   }
 
   void change(int index) {
+    segment.reset();
     voice.dispose();
     setState(() {
       step = index;
@@ -231,6 +331,7 @@ class _LineStudyState extends State<LineStudy>
     if (!last) {
       if (step == furthest) furthest++;
       change(step + 1);
+      checkpoint();
       return;
     }
     if (saving) return;
@@ -245,6 +346,7 @@ class _LineStudyState extends State<LineStudy>
     }
     if (exercise) {
       await history.finish(guide);
+      unawaited(draft.write(null));
       if (mounted) Navigator.pop(context, true);
       return;
     }
@@ -269,11 +371,13 @@ class _LineStudyState extends State<LineStudy>
         work.ops.add(op);
       }
     }
+    bool archived = true;
     if (work.canUndo) {
       try {
         await Portfolio.add(Artwork(guide.name, work.encode(), 1, true,
             DateTime.now(), null, guide.design));
       } catch (_) {
+        archived = false;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
               content: Text(
@@ -282,10 +386,12 @@ class _LineStudyState extends State<LineStudy>
       }
     }
     work.dispose();
+    if (archived) unawaited(draft.write(null));
     if (mounted) Navigator.pop(context, true);
   }
 
   void edit(VoidCallback update) {
+    segment.reset();
     setState(() {
       check = null;
       feedback = null;
@@ -294,6 +400,7 @@ class _LineStudyState extends State<LineStudy>
       update();
       if (pointer == null) refreshTutorial();
     });
+    if (pointer == null) checkpoint();
   }
 
   void practice() {
@@ -303,6 +410,7 @@ class _LineStudyState extends State<LineStudy>
       refreshTutorial();
       paper = false;
     });
+    checkpoint();
   }
 
   Widget pad() => LayoutBuilder(builder: (context, box) {
@@ -317,6 +425,7 @@ class _LineStudyState extends State<LineStudy>
               pointer = event.pointer;
               edit(() {
                 final p = point(event.localPosition);
+                undone[step].clear();
                 marks.add([p]);
                 follow(p);
               });
@@ -340,7 +449,7 @@ class _LineStudyState extends State<LineStudy>
             child: CustomPaint(
                 size: box.biggest,
                 foregroundPainter: hints && check == null && tutorial != null
-                    ? TutorialPainter(tutorial!)
+                    ? TutorialPainter(tutorial!, segment)
                     : null,
                 painter: PracticePainter(guide, step, strokes, hints, check,
                     cue: drawing && hints && live ? cue : null)));
@@ -379,14 +488,17 @@ class _LineStudyState extends State<LineStudy>
                 label: const Text('Watch again')),
             IconButton(
                 tooltip: hints ? 'Hide guide' : 'Show guide',
-                onPressed: () => setState(() {
-                      hints = !hints;
-                      if (!hints) {
-                        interactive = false;
-                        tutorial = null;
-                      }
-                      cue = null;
-                    }),
+                onPressed: () {
+                  setState(() {
+                    hints = !hints;
+                    if (!hints) {
+                      interactive = false;
+                      tutorial = null;
+                    }
+                    cue = null;
+                  });
+                  checkpoint();
+                },
                 icon: Icon(hints
                     ? Icons.visibility_outlined
                     : Icons.visibility_off_outlined)),
@@ -405,13 +517,22 @@ class _LineStudyState extends State<LineStudy>
                 tooltip: 'Undo stroke',
                 onPressed: marks.isEmpty || pointer != null
                     ? null
-                    : () => edit(() => marks.removeLast()),
+                    : () => edit(() => undone[step].add([marks.removeLast()])),
                 icon: const Icon(Icons.undo)),
+            IconButton(
+                tooltip: 'Redo stroke',
+                onPressed: undone[step].isEmpty || pointer != null
+                    ? null
+                    : () => edit(() => marks.addAll(undone[step].removeLast())),
+                icon: const Icon(Icons.redo)),
             IconButton(
                 tooltip: 'Retry step',
                 onPressed: marks.isEmpty || pointer != null
                     ? null
-                    : () => edit(marks.clear),
+                    : () => edit(() {
+                          undone[step].add([...marks]);
+                          marks.clear();
+                        }),
                 icon: const Icon(Icons.refresh)),
           ]))
       : AnimatedBuilder(
@@ -506,36 +627,49 @@ class _LineStudyState extends State<LineStudy>
     return tile == null ? StudyArt(widget.guide) : ColoringPreview(tile);
   }
 
-  Future<void> compare() async {
+  Future<void> compare({bool lines = false}) async {
     final resume = demo.isAnimating;
     demo.stop();
     voice.dispose();
     await showDialog<void>(
         context: context,
-        builder: (ctx) => AlertDialog(
-              backgroundColor: Colors.white,
-              scrollable: true,
-              title: Text(guide.name, style: studioTitle),
-              content: SizedBox(
-                  width: 440,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    AspectRatio(
-                        aspectRatio: 1,
-                        child:
-                            InteractiveViewer(maxScale: 5, child: reference())),
-                    const SizedBox(height: 10),
-                    Text(
-                        studioChecks[guide.name] ??
-                            'Look for the largest shape first. Where does it sit in the picture?',
-                        style:
-                            const TextStyle(color: studioAccent, fontSize: 16)),
-                  ])),
-              actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Back to lesson'))
-              ],
-            ));
+        builder: (ctx) => Dialog(
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            backgroundColor: Colors.white,
+            child: SizedBox(
+                width: 480,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Text(guide.name, style: studioTitle)),
+                  Flexible(
+                      child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          child:
+                              Column(mainAxisSize: MainAxisSize.min, children: [
+                            if (lines)
+                              LessonComparison(guide, step, strokes)
+                            else
+                              AspectRatio(
+                                  aspectRatio: 1,
+                                  child: InteractiveViewer(
+                                      maxScale: 5, child: reference())),
+                            const SizedBox(height: 10),
+                            Text(
+                                lines
+                                    ? 'Slide across step ${step + 1} to compare. Try Overlay to check the spacing.'
+                                    : studioChecks[guide.name] ??
+                                        'Look for the largest shape first. Where does it sit in the picture?',
+                                style: const TextStyle(
+                                    color: studioAccent, fontSize: 16)),
+                          ]))),
+                  Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Back to lesson'))),
+                ]))));
     if (mounted && resume) play(resume: true);
   }
 
@@ -590,6 +724,16 @@ class _LineStudyState extends State<LineStudy>
                   narrate ? Icons.volume_up_rounded : Icons.volume_off_outlined,
                   color: studioAccent)),
         ]),
+        if (resumed)
+          Row(children: [
+            const Icon(Icons.bookmark_added_outlined,
+                size: 18, color: studioAccent),
+            const SizedBox(width: 6),
+            const Expanded(
+                child: Text('Lesson resumed',
+                    style: TextStyle(color: studioAccent))),
+            TextButton(onPressed: restart, child: const Text('Start over')),
+          ]),
         const SizedBox(height: 6),
         Text(current.text,
             style:
@@ -618,6 +762,12 @@ class _LineStudyState extends State<LineStudy>
                   label: Text(
                       interactive ? 'Exit tutorial' : 'Interactive tutorial')),
             ),
+            if (drawing && tutorial != null && !tutorial!.done)
+              IconButton(
+                  tooltip: 'Show this part',
+                  onPressed: pointer == null ? showPart : null,
+                  icon:
+                      const Icon(Icons.play_circle_fill, color: studioAccent)),
             if (drawing && tutorial != null)
               Expanded(
                   child: LinearProgressIndicator(
@@ -627,6 +777,10 @@ class _LineStudyState extends State<LineStudy>
           ]),
         if (drawing && check != null)
           Wrap(spacing: 6, children: [
+            TextButton.icon(
+                onPressed: () => compare(lines: true),
+                icon: const Icon(Icons.compare),
+                label: const Text('Compare lines')),
             TextButton.icon(
                 onPressed: reviewLines,
                 icon: const Icon(Icons.auto_awesome),
@@ -668,7 +822,10 @@ class _LineStudyState extends State<LineStudy>
                         child: InkWell(
                             onTap: widget.independent && i > furthest
                                 ? null
-                                : () => change(i),
+                                : () {
+                                    change(i);
+                                    checkpoint();
+                                  },
                             child: Semantics(
                                 label: 'Step ${i + 1}',
                                 selected: i == step,
@@ -686,7 +843,12 @@ class _LineStudyState extends State<LineStudy>
         child: Row(children: [
           IconButton.outlined(
               tooltip: 'Previous',
-              onPressed: step == 0 ? null : () => change(step - 1),
+              onPressed: step == 0
+                  ? null
+                  : () {
+                      change(step - 1);
+                      checkpoint();
+                    },
               icon: const Icon(Icons.arrow_back)),
           const SizedBox(width: 4),
           TextButton(
@@ -700,6 +862,7 @@ class _LineStudyState extends State<LineStudy>
                     paper = true;
                     demo.value = 1;
                   });
+                  checkpoint();
                 }
               },
               child: Text(paper ? 'In app' : 'On paper')),
@@ -717,6 +880,7 @@ class _LineStudyState extends State<LineStudy>
                           : marks.isEmpty
                               ? null
                               : () {
+                                  segment.reset();
                                   setState(() {
                                     check = PracticeCheck(current);
                                     feedback = check!.evaluate(marks);

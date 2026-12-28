@@ -22,6 +22,14 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
+### Guided practice
+
+In Interactive tutorial, a moving pencil shows the next unfinished section. Tap the play icon to repeat that section, or draw immediately to take over. Undo and redo work on the current step. Undoing a whole step with Retry can also be reversed with Redo.
+
+After Check lines, open Compare lines. Drag across the picture to reveal the example or choose Overlay to fade the example behind your own marks. Only the current and earlier steps are shown.
+
+Reopen an unfinished study to pick up at the same step. Home offers a shortcut to the most recent unfinished picture. Drafts stay on this device, separate for each artist and for guided and Master attempts. Paper mode saves your place. It does not capture marks made on paper.
+
 ### My studio
 
 Open My studio on Home. Tap the window to switch between morning, sunset and moonlight, the lamp for desk lighting, or the cat to wake it. The easel displays your next path drawing or a saved artwork. Each artist keeps their own view, lighting and easel selection on this device. Tap the hand icon to hide or show markers.

@@ -17,6 +17,7 @@ import 'guided_lesson.dart';
 import 'unlock.dart';
 
 import 'line_study.dart';
+import 'lesson_draft.dart';
 import 'studio_style.dart';
 
 class Studio extends StatefulWidget {
@@ -33,6 +34,15 @@ class Studio extends StatefulWidget {
 class _StudioState extends State<Studio> {
   Set<String> done = {};
   final music = StudioMusic();
+  var latestDraft = LessonDraft.latest();
+
+  void refreshDrafts() {
+    if (!mounted) return;
+    setState(() {
+      latestDraft = LessonDraft.latest();
+    });
+  }
+
   @override
   void dispose() {
     music.dispose();
@@ -90,6 +100,7 @@ class _StudioState extends State<Studio> {
   Future<void> sketch([DrawingGuide? guide, ColoringPage? page]) async {
     await Navigator.push(context,
         MaterialPageRoute(builder: (_) => widget.sketchbook(guide, page)));
+    refreshDrafts();
     if (mounted) await load();
   }
 
@@ -330,6 +341,7 @@ class _StudioState extends State<Studio> {
         MaterialPageRoute(
             builder: (_) => LineStudy(g,
                 allowTrace: !independent, independent: independent)));
+    refreshDrafts();
     if (!mounted || finished == null) return;
     if (!finished) {
       await sketch(g);
@@ -497,6 +509,39 @@ class _StudioState extends State<Studio> {
                                 label: const Text('Sketchbook')),
                           ]),
                           const SizedBox(height: 16),
+                          FutureBuilder(
+                              future: latestDraft,
+                              builder: (context, snapshot) {
+                                final draft = snapshot.data;
+                                if (draft == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                final g = draft.guide;
+                                return Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: Material(
+                                        color: const Color(0xffdcf3ec),
+                                        borderRadius: BorderRadius.circular(18),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: ListTile(
+                                          leading: SizedBox.square(
+                                              dimension: 48,
+                                              child: StudyArt(g,
+                                                  stage: draft.step)),
+                                          title: Text('Resume ${g.name}',
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: studioInk)),
+                                          subtitle: Text(
+                                              '${draft.master ? "Master" : "Practice"} · Step ${draft.step + 1} of ${g.steps.length}'),
+                                          trailing: const Icon(
+                                              Icons.play_circle_fill,
+                                              size: 32,
+                                              color: studioAccent),
+                                          onTap: () => study(g,
+                                              independent: draft.master),
+                                        )));
+                              }),
                           if (narrow) ...[
                             artistPanel,
                             const SizedBox(height: 12),
