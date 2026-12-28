@@ -25,6 +25,15 @@ const studioSkills = {
 };
 
 const studioChecks = {
+  "Rain scout": "Does the fringe sweep away from the eyes?",
+  "Sky pilot": "Are both lenses the same size?",
+  "Moon guardian": "Is the crescent centered above the face?",
+  "Pocket droid": "Do the boots sit on one line?",
+  "Forest sprite": "Do the spots fit the cap?",
+  "Star wizard": "Does the brim curve above the eyes?",
+  "Cocoa cup": "Is there space inside the handle?",
+  "Berry cake": "Do the folds follow the sides?",
+  "Lucky plant": "Do all three leaves meet?",
   'Tiger cub': 'Do the stripes curve around the body?',
   'Squirrel': 'Do the paws reach in opposite directions?',
   'Stag': 'Are the antlers balanced over the face?',

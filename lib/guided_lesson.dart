@@ -235,8 +235,8 @@ class _LineStudyState extends State<LineStudy>
     }
     if (work.canUndo) {
       try {
-        await Portfolio.add(
-            Artwork(guide.name, work.encode(), 1, true, DateTime.now(), null));
+        await Portfolio.add(Artwork(guide.name, work.encode(), 1, true,
+            DateTime.now(), null, guide.design));
       } catch (_) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

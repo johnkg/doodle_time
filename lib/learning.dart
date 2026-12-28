@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'daily.dart';
 import 'academy.dart';
 import 'coach.dart';
+import 'family.dart';
 import 'guided_lesson.dart';
 import 'lesson_practice.dart';
 import 'guides.dart';
@@ -27,7 +28,8 @@ DrawingGuide recommendation(Set<String> done) {
 }
 
 class Learning extends StatefulWidget {
-  const Learning(this.done, this.today, {super.key});
+  const Learning(this.done, this.today, {super.key, this.artist});
+  final Artist? artist;
   final Set<String> done;
   final DateTime today;
   @override
@@ -36,7 +38,7 @@ class Learning extends StatefulWidget {
 
 class _LearningState extends State<Learning> {
   static const levels = ['Beginner', 'Intermediate', 'Advanced'];
-  late int level = recommendation(widget.done).level;
+  late int level = widget.artist?.level ?? recommendation(widget.done).level;
   Widget lesson(DrawingGuide g, String subtitle) {
     final tile = savedColoringPages[pictureName(g)]?.tile;
     return ListTile(
@@ -91,7 +93,8 @@ class _LearningState extends State<Learning> {
   Widget build(BuildContext context) {
     final today = widget.today, done = widget.done;
     final need = history.weakest();
-    final next = recommendation(done);
+    final artist = widget.artist;
+    final next = artist?.suggestion(done) ?? recommendation(done);
     final challenge = history.confident
         ? drawingGuides
             .where((g) => g.level > next.level && !done.contains(g.name))

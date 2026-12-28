@@ -103,7 +103,7 @@ void main() {
   });
 
   test('each visible picture has a dedicated guide', () {
-    expect(drawingGuides, hasLength(109));
+    expect(drawingGuides, hasLength(118));
     expect(
         studioChecks.keys, unorderedEquals(drawingGuides.map((g) => g.name)));
     expect(guidesByPicture, hasLength(drawingGuides.length));

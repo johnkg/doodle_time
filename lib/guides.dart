@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'shapes.dart';
 part 'pencil_course.dart';
+part 'designs.dart';
 
 /// How a lesson shape is drawn in the reference picture.
 enum GuideKind {
@@ -62,9 +63,11 @@ class GuideStep {
 }
 
 class DrawingGuide {
-  DrawingGuide(this.name, this.emoji, List<GuideStep> steps, {this.level = 1})
+  DrawingGuide(this.name, this.emoji, List<GuideStep> steps,
+      {this.level = 1, this.design})
       : _steps = steps;
-  DrawingGuide.picture(this.name, this.emoji, this.level);
+  DrawingGuide.picture(this.name, this.emoji, this.level) : design = null;
+  final int? design;
   final String name;
   final String emoji;
   List<GuideStep>? _steps;
@@ -335,6 +338,7 @@ final List<DrawingGuide> drawingGuides = [
   ..._landscapes,
   ..._portraits,
   ..._objects,
+  ...designGuides,
 ];
 
 /// A themed chain of lessons. The first lesson is open; finishing one opens
@@ -415,6 +419,9 @@ final List<LessonTrack> lessonTracks = [
   ]),
   LessonTrack('Scenery', '🌳', sceneryCourse.map((g) => g.name).toList()),
   LessonTrack('Portraits', '✏️', _portraits.map((g) => g.name).toList()),
+  LessonTrack("Anime", "✏️", designNames.sublist(0, 3)),
+  LessonTrack("Characters", "✏️", designNames.sublist(3, 6)),
+  LessonTrack("Cute Objects", "✏️", designNames.sublist(6)),
 ];
 
 String pictureName(DrawingGuide guide) =>
