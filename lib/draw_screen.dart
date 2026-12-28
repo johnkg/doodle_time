@@ -341,7 +341,8 @@ class _DrawScreenState extends State<DrawScreen> {
         c.aspect ?? size?.aspectRatio ?? 1,
         finished,
         DateTime.now(),
-        _guide == null || _paper ? null : _step);
+        _guide == null || _paper ? null : _step,
+        _guide?.design);
     try {
       await Portfolio.add(a);
       _lastArchive = a.data;
@@ -387,7 +388,9 @@ class _DrawScreenState extends State<DrawScreen> {
       _artTitle = a.title;
       _guide = a.step == null
           ? null
-          : drawingGuides.where((g) => g.name == a.title).firstOrNull;
+          : a.design != null && designNames.contains(a.title)
+              ? designLesson(a.title, a.design!)
+              : drawingGuides.where((g) => g.name == a.title).firstOrNull;
       _step = a.step ?? 0;
       _trace = _guide != null;
       _hasLessonCanvas = _trace;

@@ -11,27 +11,42 @@ import 'studio_style.dart';
 
 class Artwork {
   Artwork(this.title, this.data, this.aspect, this.finished, this.created,
-      this.step);
+      this.step,
+      [this.design]);
   final String title, data;
   final double aspect;
   final bool finished;
   final DateTime created;
-  final int? step;
+  final int? step, design;
   late final drawing = DrawingController()..decode(data);
   String get date => '${created.month}/${created.day}/${created.year}';
-  String encode() => jsonEncode(
-      [title, data, aspect, finished, created.millisecondsSinceEpoch, step]);
+  String encode() => jsonEncode([
+        title,
+        data,
+        aspect,
+        finished,
+        created.millisecondsSinceEpoch,
+        step,
+        design
+      ]);
   factory Artwork.read(String source) {
     final a = jsonDecode(source) as List;
-    return Artwork(a[0], a[1], (a[2] as num).toDouble(), a[3],
-        DateTime.fromMillisecondsSinceEpoch(a[4]), a[5]);
+    return Artwork(
+        a[0],
+        a[1],
+        (a[2] as num).toDouble(),
+        a[3],
+        DateTime.fromMillisecondsSinceEpoch(a[4]),
+        a[5],
+        a.length > 6 ? a[6] : null);
   }
 }
 
 /// Store each version independently. A full disk must never evict old work.
 class Portfolio {
-  static const prefix = 'doodle.art.';
+  static String scope = '';
   static Future<void> add(Artwork art) async {
+    final prefix = "${scope}doodle.art.";
     final prefs = await SharedPreferences.getInstance();
     if (!await prefs.setString(
         '$prefix${art.created.microsecondsSinceEpoch}', art.encode())) {
@@ -40,6 +55,7 @@ class Portfolio {
   }
 
   static Future<List<Artwork>> read() async {
+    final prefix = "${scope}doodle.art.";
     final prefs = await SharedPreferences.getInstance();
     final items = <Artwork>[];
     for (final key in prefs.getKeys().where((key) => key.startsWith(prefix))) {

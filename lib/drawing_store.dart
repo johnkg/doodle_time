@@ -8,7 +8,9 @@ abstract class DrawingStore {
 
 /// Uses shared_preferences (localStorage on web).
 class PrefsDrawingStore implements DrawingStore {
-  static const _key = 'doodle_time_drawing_v1';
+  PrefsDrawingStore([this.prefix = '']);
+  final String prefix;
+  String get _key => '${prefix}doodle_time_drawing_v1';
 
   @override
   Future<String?> load() async {
@@ -30,7 +32,9 @@ abstract class ProgressStore {
 }
 
 class PrefsProgressStore implements ProgressStore {
-  static const _key = 'doodle_time_done_v1';
+  PrefsProgressStore([this.prefix = '']);
+  final String prefix;
+  String get _key => '${prefix}doodle_time_done_v1';
 
   @override
   Future<Set<String>> loadDone() async {

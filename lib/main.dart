@@ -5,22 +5,33 @@ import 'drawing_store.dart';
 import 'emoji_font.dart';
 import 'studio.dart';
 import 'pages.dart';
-import 'coach.dart';
+import 'family.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Future.wait(
-      [loadEmojiFont(), loadColoringPages(), CoachHistory.local.restore()]);
-  runApp(
-    KidsDrawApp(
-      store: PrefsDrawingStore(),
-      progressStore: PrefsProgressStore(),
-    ),
-  );
+  final family = Family();
+  await Future.wait([loadEmojiFont(), loadColoringPages(), family.load()]);
+  runApp(FamilyApp(family));
+}
+
+class FamilyApp extends StatelessWidget {
+  const FamilyApp(this.family, {super.key});
+  final Family family;
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: family,
+      builder: (_, __) => KidsDrawApp(
+          key: ObjectKey(family.artists),
+          family: family,
+          store: PrefsDrawingStore(family.prefix),
+          progressStore: PrefsProgressStore(family.prefix)));
 }
 
 class KidsDrawApp extends StatelessWidget {
-  const KidsDrawApp({super.key, this.store, this.progressStore, this.now});
+  const KidsDrawApp(
+      {super.key, this.family, this.store, this.progressStore, this.now});
+
+  final Family? family;
 
   /// Null in tests so nothing touches device storage.
   final DrawingStore? store;
@@ -39,16 +50,19 @@ class KidsDrawApp extends StatelessWidget {
         colorSchemeSeed: const Color(0xff007869),
         fontFamilyFallback: kEmojiFallback,
       ),
-      home: Studio(
-          store: progressStore,
-          now: now,
-          sketchbook: (guide, page) => DrawScreen(
-                initialPage: page,
-                initialGuide: guide,
-                store: store,
-                progressStore: progressStore,
-                now: now,
-              )),
+      home: family?.artists.isEmpty == true
+          ? SetupArtist(family!, 0)
+          : Studio(
+              family: family,
+              store: progressStore,
+              now: now,
+              sketchbook: (guide, page) => DrawScreen(
+                    initialPage: page,
+                    initialGuide: guide,
+                    store: store,
+                    progressStore: progressStore,
+                    now: now,
+                  )),
     );
   }
 }

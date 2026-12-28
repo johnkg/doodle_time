@@ -22,13 +22,21 @@ https://johnkg.github.io/doodle_time/ (one-time setup: repo Settings > Pages > S
 
 ## Features
 
+### Artists and activities
+
+- Pick a symbol, nickname, starting path, experience level and activity during setup. Skip uses the default artist. The first profile keeps the previous device drawings and progress.
+- Tap the artist name on Home to add, switch or edit up to five local profiles. Each has its own canvas, gallery, path progress, coaching history and designs. Anyone using this device can switch artists.
+- Creative Studio lets you choose a subject and change its eyes, expression and decoration before drawing. The preview, eight guided steps and tracing layer use the same choices. Progress counts the subject once across all variations.
+- Drawing stories has three illustrated four-page adventures. Play a page again or enable the speaker to hear it aloud. Finish with a guided drawing.
+- Open Challenges to see six themed collections. Each first lesson completion earns 20 XP and each first technique exercise earns 10 XP. Finish three different subjects in a collection to earn its sticker and 30 XP. Every 60 XP adds a level. Levels 2 and 3 unlock planet and flower decorations. Existing completions count automatically.
+
 All 107 pictures have a Guide button in the gallery. Open any lesson directly, or use Drawing guide on an active coloring page to study without losing your work. Tap the reference thumbnail to zoom in and compare. Saved pictures retain their original outlines and fill regions.
 
-All 109 lessons have eight illustrated drawing steps with automatic detail zoom, optional narration and a final self-check. The paths are Pencil Studio (4), Nature (22), Things (21), Animals (35), Scenery (18) and Portraits (9). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks highlight missing lines and suggest adjustments to size, shape and placement. Coverage measures how much of the guide you reached. Accuracy measures how closely your marks follow it. They do not assess paper drawings. Sketchbook and the paths share progress.
+All 118 lessons have eight illustrated drawing steps with automatic detail zoom, optional narration and a final self-check. The paths are Pencil Studio (4), Nature (22), Things (21), Animals (35), Scenery (18), Portraits (9), Anime (3), Characters (3) and Cute Objects (3). Pause the demonstration, drag the playback slider or switch to half speed. Choose Try it for on-screen practice with local stroke checks, On paper for self-review or Trace to work in Sketchbook. Practice checks highlight missing lines and suggest adjustments to size, shape and placement. Coverage measures how much of the guide you reached. Accuracy measures how closely your marks follow it. They do not assess paper drawings. Sketchbook and the paths share progress.
 
 - The medal on Home opens My progress. Choose Beginner, Intermediate or Advanced, take the daily challenge, see milestone badges or continue a recommended subject.
 - Sketchbook has pressure-sensitive strokes for compatible styluses, graphite texture, shading, a blending stump, soft erasing, two-finger pan and zoom, full-screen drawing and adjustable tracing opacity. Scroll the tool strip to reach stamps and brush sizes.
-- In My progress, open Technique academy for 15 three-step exercises in proportions, perspective, shading, anatomy and texture. They have their own completion counts, separate from the 109 picture lessons.
+- In My progress, open Technique academy for 15 three-step exercises in proportions, perspective, shading, anatomy and texture. They have their own completion counts, separate from the 118 picture lessons.
 - Select **Interactive tutorial** during a demonstration or practice. Start at the teal ring, follow the dots, then lift the pencil. The tutorial highlights the next unfinished section. Undo revisits a section and Exit tutorial keeps your strokes. Tap Check lines whenever you want feedback.
 - After Check lines, open **AI drawing coach** to compare the current step with the guide. Tap Guide me through it to resume the tutorial where you need help. The coach reviews on-screen practice only.
 - In Try it, follow the ring as you draw. Tap the lightbulb to mute live tips. Sketchbook offers the same ring for brush strokes over a tracing guide. Switch it off under Tracing opacity.
@@ -39,11 +47,11 @@ All 109 lessons have eight illustrated drawing steps with automatic detail zoom,
 - Eraser (erases strokes only, never the coloring page)
 - Stamps (emoji) - tap to place
 - 107 outline coloring pictures with tap-to-fill areas from Home or Sketchbook → Pictures → Color a picture
-- Learn to draw with 109 animated lessons in six tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
+- Learn to draw with 118 animated lessons in nine tracks. Replay a demonstration, work on paper, or turn on a tracing layer in the app. The tracing layer stays out of saved drawings.
 - Scenery includes eighteen guided landscapes with matching coloring pages. Start with Ocean sunset and move on to Peaks.
 - Pencil Studio introduces shadow (Sphere), contour (Pear), texture (Eye), and symmetry (Fox). The home card suggests the first unfinished study. Each study ends with a question to help learners check their work.
 - Read-aloud: a speaker button reads each lesson step (flutter_tts; also auto-reads when Sounds and voice is on)
-- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/109" (shared_preferences)
+- Stickers: finishing a lesson shows a celebration, saves a ⭐ on that lesson, and counts toward "⭐ n/118" (shared_preferences)
 - Daily drawing: on an empty canvas a card shows "Today's drawing" (one lesson per calendar day, same on every device, no internet). Finishing it shows ⭐ Done today and builds a "🔥 n days in a row" streak (shown from 2 days). Day entries are stored as `day:YYYY-MM-DD` in the same progress set as lesson stickers
 - Undo, redo, clear (with "Start over?" confirm)
 - Autosave: your drawing is still there next launch (shared_preferences)

@@ -30,8 +30,12 @@ String skillFor(DrawingGuide guide, int step, Issue issue) {
       guide.steps[step].text.toLowerCase().contains('shade')) {
     return 'Shading';
   }
-  final path = lessonTracks.firstWhere((t) => t.guides.contains(guide)).name;
-  if (path == 'Portraits' ||
+  final path = lessonTracks
+      .firstWhere((t) => t.guides.any((g) => g.name == guide.name))
+      .name;
+  if (path == "Anime" ||
+      path == "Characters" ||
+      path == "Portraits" ||
       guide.name == 'Eye' ||
       path == 'Animals' && step < 5) {
     return 'Anatomy';
@@ -41,14 +45,17 @@ String skillFor(DrawingGuide guide, int step, Issue issue) {
 }
 
 class CoachHistory {
-  static final local = CoachHistory();
+  CoachHistory([this.prefix = '']);
+  final String prefix;
+  static CoachHistory local = CoachHistory();
   static const key = 'doodle.coach.1';
   final recent = <Attempt>[];
   final completed = <String>{};
   Future<void>? _writing;
   Future<void> restore() async {
     try {
-      final raw = (await SharedPreferences.getInstance()).getString(key);
+      final raw =
+          (await SharedPreferences.getInstance()).getString(prefix + key);
       if (raw == null) return;
       final data = jsonDecode(raw) as Map;
       final loaded = (data['recent'] as List)
@@ -73,7 +80,8 @@ class CoachHistory {
     });
     final write = (_writing ?? Future<void>.value()).then((_) async {
       try {
-        await (await SharedPreferences.getInstance()).setString(key, data);
+        await (await SharedPreferences.getInstance())
+            .setString(prefix + key, data);
       } catch (_) {/* Keep session progress. */}
     });
     _writing = write;

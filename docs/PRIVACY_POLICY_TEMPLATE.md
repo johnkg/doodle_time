@@ -11,7 +11,7 @@ personal information. There are no accounts, ads, analytics, or in-app purchases
 
 **What stays on the device.** The picture a child is working on is saved only on that device
 (on the web version, in the browser's local storage) so it is still there next time.
-We cannot see it. Deleting the app or clearing browser data removes it.
+Artist nicknames, symbols, preferences, designs and achievements are also stored locally. Profiles are for organizing work. Anyone with access to the app on that device can switch profiles and view saved work. We cannot see it. Deleting the app or clearing browser data removes it.
 
 **Practice feedback.** The app keeps completed exercises and up to 24 recent step results on the device to suggest what to practice. These results include the lesson, step, skill, scores and type of correction. The AI drawing coach compares on-screen strokes with the guide on the device. It does not upload drawings or use them to train the model. Paper drawings are self-reviewed.
 

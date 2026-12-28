@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'daily.dart';
+import 'family.dart';
+import 'activities.dart';
+import 'stories.dart';
+import 'academy.dart';
+import 'coach.dart';
 import 'learning.dart';
 import 'pages.dart';
 import 'coloring_gallery.dart';
@@ -13,7 +18,9 @@ import 'line_study.dart';
 import 'studio_style.dart';
 
 class Studio extends StatefulWidget {
-  const Studio({super.key, required this.sketchbook, this.store, this.now});
+  const Studio(
+      {super.key, required this.sketchbook, this.family, this.store, this.now});
+  final Family? family;
   final Widget Function(DrawingGuide? guide, ColoringPage? page) sketchbook;
   final ProgressStore? store;
   final DateTime Function()? now;
@@ -36,7 +43,7 @@ class _StudioState extends State<Studio> {
     } catch (_) {/* Keep session progress if storage is unavailable. */}
   }
 
-  int selected = 0;
+  late int selected = widget.family?.current.path ?? 0;
   LessonTrack get track => lessonTracks[selected];
   List<DrawingGuide> get lessons => track.guides;
 
@@ -82,83 +89,188 @@ class _StudioState extends State<Studio> {
   }
 
   Widget selector() => LayoutBuilder(builder: (context, box) {
-        final columns = box.maxWidth < 850 ? 2 : lessonTracks.length;
-        return Wrap(spacing: 8, runSpacing: 8, children: [
+        final cols = box.maxWidth >= 820
+            ? 5
+            : box.maxWidth < 320
+                ? 2
+                : 3;
+        return Wrap(spacing: 6, runSpacing: 6, children: [
           for (final (i, t) in lessonTracks.indexed)
             SizedBox(
-                width: columns == 2 &&
-                        lessonTracks.length.isOdd &&
-                        i == lessonTracks.length - 1
-                    ? box.maxWidth
-                    : (box.maxWidth - 8 * (columns - 1)) / columns,
+                width: (box.maxWidth - 6 * (cols - 1)) / cols,
+                height: 52,
                 child: Semantics(
                     selected: selected == i,
                     button: true,
                     child: Material(
                         color: selected == i ? studioAccent : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(14),
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                             onTap: () => setState(() => selected = i),
                             child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 10),
+                                    horizontal: 6, vertical: 4),
                                 child: Row(children: [
-                                  Icon(
-                                      [
-                                        Icons.draw_outlined,
-                                        Icons.park_outlined,
-                                        Icons.rocket_launch_outlined,
-                                        Icons.pets_outlined,
-                                        Icons.landscape_outlined,
-                                        Icons.face_outlined
-                                      ][i],
-                                      size: 21,
-                                      color: selected == i
-                                          ? Colors.white
-                                          : studioAccent),
-                                  const SizedBox(width: 9),
+                                  if (box.maxWidth / cols >= 144) ...[
+                                    Icon(
+                                        [
+                                          Icons.draw_outlined,
+                                          Icons.park_outlined,
+                                          Icons.rocket_launch_outlined,
+                                          Icons.pets_outlined,
+                                          Icons.landscape_outlined,
+                                          Icons.face_outlined,
+                                          Icons.animation,
+                                          Icons.smart_toy_outlined,
+                                          Icons.coffee_outlined
+                                        ][i],
+                                        color: selected == i
+                                            ? Colors.white
+                                            : studioAccent,
+                                        size: 19),
+                                    const SizedBox(width: 6)
+                                  ],
                                   Expanded(
                                       child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
                                           children: [
-                                        Text(t.name,
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                color: selected == i
-                                                    ? Colors.white
-                                                    : studioInk)),
-                                        Text('${t.guides.length} drawings',
-                                            style: TextStyle(
-                                                fontSize: 12,
-                                                color: selected == i
-                                                    ? Colors.white
-                                                    : studioAccent))
-                                      ])),
-                                  if (columns == 2 &&
-                                      lessonTracks.length.isOdd &&
-                                      i == lessonTracks.length - 1 &&
-                                      box.maxWidth >= 320)
-                                    for (final guide in [0, 1, 3])
-                                      Padding(
-                                          padding:
-                                              const EdgeInsets.only(left: 5),
-                                          child: ClipRRect(
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              child: ColoredBox(
-                                                  color: Colors.white,
-                                                  child: SizedBox.square(
-                                                      dimension: 36,
-                                                      child: ColoringPreview(
-                                                          savedColoringPages[t
-                                                                  .guides[guide]
-                                                                  .name]!
-                                                              .tile!))))),
+                                        FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(t.name,
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: selected == i
+                                                        ? Colors.white
+                                                        : studioInk))),
+                                        FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                                '${t.guides.length} drawings',
+                                                style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: selected == i
+                                                        ? Colors.white
+                                                        : studioAccent)))
+                                      ]))
                                 ]))))))
         ]);
       });
+
+  Rewards get rewards => Rewards(done, CoachHistory.local.completed.length);
+
+  Future<void> activity(Widget page) async {
+    final g = await Navigator.push<DrawingGuide>(
+        context, MaterialPageRoute(builder: (_) => page));
+    if (!mounted) return;
+    setState(() {});
+    if (g != null) await study(g);
+  }
+
+  Widget extras() {
+    final f = widget.family;
+    final score = rewards;
+    final choice = f?.current.goal ?? 1;
+    Widget tile(String title, IconData icon, Widget page) => Expanded(
+        child: Material(
+            color: Colors.white,
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+                onTap: () => activity(page),
+                child: Padding(
+                    padding: const EdgeInsets.all(7),
+                    child: Column(children: [
+                      Icon(icon, size: 22, color: studioAccent),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(title,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: studioInk)))
+                    ])))));
+    return Column(children: [
+      if (f?.temporary == true)
+        const Padding(
+            padding: EdgeInsets.all(8),
+            child: Text(
+                'Profiles unavailable. Drawing as a guest. Check device storage and reopen the app to try again.')),
+      Material(
+          color: const Color(0xffd7eee7),
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(18),
+          child: Row(children: [
+            if (f != null && !f.temporary)
+              Expanded(
+                  child: InkWell(
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => Profiles(f))),
+                      child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(children: [
+                            Icon(avatars[f.current.avatar],
+                                color: studioAccent),
+                            const SizedBox(width: 8),
+                            Expanded(
+                                child: Text(f.current.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: studioInk))),
+                            const Icon(Icons.expand_more)
+                          ])))),
+            Expanded(
+                child: InkWell(
+                    onTap: () => activity(ChallengeBoard(done, score)),
+                    child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(children: [
+                          FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                  'Level ${score.level}  ·  ${score.xp} XP',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: studioInk))),
+                          const SizedBox(height: 5),
+                          LinearProgressIndicator(
+                              value: 1 - score.remaining / 60,
+                              color: studioAccent,
+                              backgroundColor: Colors.white,
+                              minHeight: 5,
+                              borderRadius: BorderRadius.circular(5))
+                        ]))))
+          ])),
+      const SizedBox(height: 8),
+      Row(children: [
+        tile('Creative Studio', Icons.auto_fix_high_outlined,
+            CreativeStudio(score.level)),
+        const SizedBox(width: 6),
+        tile('Drawing stories', Icons.menu_book, Stories(done)),
+        const SizedBox(width: 6),
+        tile('Challenges', Icons.emoji_events_outlined,
+            ChallengeBoard(done, score))
+      ]),
+      if (f != null && !f.temporary)
+        Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+                icon: const Icon(Icons.arrow_circle_right_outlined),
+                onPressed: () => activity([
+                      const Academy(),
+                      CreativeStudio(score.level),
+                      Stories(done)
+                    ][choice]),
+                label: Text([
+                  'Build skills in Technique academy',
+                  'Invent a character in Creative Studio',
+                  'Find inspiration in a story'
+                ][choice])))
+    ]);
+  }
 
   Future<void> open(int i) async {
     if (!isUnlocked(track, i, done)) {
@@ -180,12 +292,30 @@ class _StudioState extends State<Studio> {
       await sketch(g);
       return;
     }
+    final before = rewards;
     final today = widget.now?.call() ?? DateTime.now();
 
-    setState(() =>
-        done = {...done, g.name, if (dailyGuide(today) == g) dayKey(today)});
+    setState(() => done = {
+          ...done,
+          g.name,
+          if (dailyGuide(today).name == g.name) dayKey(today)
+        });
     try {
       await widget.store?.saveDone(done);
+      if (mounted && rewards.xp > before.xp) {
+        final won = challenges
+            .where((c) => c.names.contains(g.name) && c.count(done) == 3)
+            .map((c) => c.title)
+            .join(', ');
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              content: Text([
+            '+${rewards.xp - before.xp} XP',
+            if (won.isNotEmpty) '$won sticker',
+            if (rewards.level > before.level) 'Level ${rewards.level}'
+          ].join(' · '))));
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -215,7 +345,10 @@ class _StudioState extends State<Studio> {
                 'Everyday shapes',
                 'Draw animals',
                 'Draw a landscape',
-                'Draw a portrait'
+                'Draw a portrait',
+                'Anime portraits',
+                'Meet a character',
+                'Give objects a face'
               ][selected],
               style: studioTitle.copyWith(fontSize: narrow ? 30 : 42)),
           const SizedBox(height: 8),
@@ -226,7 +359,10 @@ class _StudioState extends State<Studio> {
                 'Build houses, trains and rockets from simple shapes. Try tracing the outlines on the canvas.',
                 'Start with a fish and work up to a whale. Practice wings, paws and fur one step at a time.',
                 'Start with the sun dipping into the sea. Add reflections, distant peaks and winding roads.',
-                'Start with a face shape. Place the eyes, nose and mouth, then add hair and clothing.'
+                'Start with a face shape. Place the eyes, nose and mouth, then add hair and clothing.',
+                'Learn expressive eyes, layered hair and costume details with three original portraits.',
+                'Build a pocket droid, a forest sprite and a star wizard from simple silhouettes.',
+                'Turn a warm drink, a cake and a little plant into expressive friends.'
               ][selected],
               style: TextStyle(
                   fontSize: 16, height: 1.4, color: Color(0xff516371))),
@@ -275,7 +411,9 @@ class _StudioState extends State<Studio> {
                                           builder: (_) => Learning(
                                               done,
                                               widget.now?.call() ??
-                                                  DateTime.now())));
+                                                  DateTime.now(),
+                                              artist: widget.family?.current)));
+                                  if (mounted) setState(() {});
                                   if (mounted && g != null) await study(g);
                                 }),
                             TextButton.icon(
@@ -284,6 +422,8 @@ class _StudioState extends State<Studio> {
                                 label: const Text('Sketchbook')),
                           ]),
                           const SizedBox(height: 16),
+                          extras(),
+                          const SizedBox(height: 12),
                           selector(),
                           const SizedBox(height: 8),
                           Material(
