@@ -29,7 +29,15 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Test
-        run: flutter test
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/flutter-test.log"
+          if ! flutter test --reporter expanded |& tee "$log"; then
+            # Show failure details directly on the GitHub check.
+            awk '/EXCEPTION CAUGHT|Expected:|\[E\]/{lines=18}
+                 lines>0 && count<60 {print "::error::" $0; lines--; count++}' "$log"
+            exit 1
+          fi
 
       - name: Build web
         # Bundle CanvasKit instead of loading it from Google's CDN (no network calls).
