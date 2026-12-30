@@ -43,7 +43,22 @@ void main() {
     expect(cue, findsNothing);
     await tester.pump(const Duration(minutes: 1));
     expect(cue, findsOneWidget);
+    final reminder = find.text('Stretch your hands and rest your eyes.');
+    expect(
+      tester.getSemantics(reminder),
+      containsSemantics(
+        label: 'Stretch your hands and rest your eyes.',
+        isLiveRegion: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(cue),
+      containsSemantics(label: 'Keep drawing', isButton: true, hasTapAction: true),
+    );
+    final button = find.widgetWithText(TextButton, 'Keep drawing');
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
     await tap('Keep drawing');
+    expect(reminder, findsNothing);
     expect(cue, findsNothing);
     await tap('Sam');
     await tap('Lia');
