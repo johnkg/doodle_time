@@ -1,3 +1,4 @@
+import 'play_break.dart';
 import 'package:flutter/material.dart';
 
 import 'draw_screen.dart';
@@ -45,6 +46,9 @@ class KidsDrawApp extends StatelessWidget {
     return MaterialApp(
       title: 'Doodle Time',
       debugShowCheckedModeBanner: false,
+      builder: family == null || family!.temporary || family!.artists.isEmpty
+          ? null
+          : (_, child) => PlayBreak(prefix: family!.prefix, child: child!),
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: const Color(0xff007869),
