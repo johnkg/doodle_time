@@ -491,8 +491,11 @@ void main() {
     await tester.tap(find.byTooltip('Full screen'));
     await tester.pumpAndSettle();
 
-    bool enabled(String label) =>
-        tester.widget<IconButton>(find.byTooltip(label)).onPressed != null;
+    bool enabled(String label) {
+      final button = find.byWidgetPredicate(
+          (widget) => widget is IconButton && widget.tooltip == label);
+      return tester.widget<IconButton>(button).onPressed != null;
+    }
     Future<void> settleSave() async {
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 500));
