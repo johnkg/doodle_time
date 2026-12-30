@@ -226,6 +226,10 @@ class _DrawScreenState extends State<DrawScreen> {
                                 onPressed: c.canUndo ? c.undo : null,
                                 icon: const Icon(Icons.undo)),
                             IconButton(
+                                tooltip: 'Redo',
+                                onPressed: c.canRedo ? c.redo : null,
+                                icon: const Icon(Icons.redo)),
+                            IconButton(
                                 tooltip: 'Exit full screen',
                                 onPressed: () => setState(() => _full = false),
                                 icon: const Icon(Icons.fullscreen_exit))

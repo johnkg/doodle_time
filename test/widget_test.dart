@@ -484,6 +484,45 @@ void main() {
     expect(find.byTooltip('Grown-ups'), findsOneWidget);
   });
 
+  testWidgets('full screen redo restores the saved stroke without leaving the canvas',
+      (tester) async {
+    final store = MemoryStore();
+    await openSketchbook(tester, KidsDrawApp(store: store));
+    await tester.tap(find.byTooltip('Full screen'));
+    await tester.pumpAndSettle();
+
+    bool enabled(String label) {
+      final button = find.byWidgetPredicate(
+          (widget) => widget is IconButton && widget.tooltip == label);
+      return tester.widget<IconButton>(button).onPressed != null;
+    }
+    Future<void> settleSave() async {
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    expect(enabled('Redo'), isFalse);
+    final canvas = find.byKey(const ValueKey('canvas'));
+    await tester.drag(canvas, const Offset(60, 30));
+    await settleSave();
+    final original = store.data;
+    expect(original, isNotNull);
+    expect(enabled('Undo'), isTrue);
+
+    await tester.tap(find.byTooltip('Undo'));
+    await settleSave();
+    expect(store.data, isNot(original));
+    expect(enabled('Undo'), isFalse);
+    expect(enabled('Redo'), isTrue);
+
+    await tester.tap(find.byTooltip('Redo'));
+    await settleSave();
+    expect(store.data, original);
+    expect(enabled('Redo'), isFalse);
+    expect(enabled('Undo'), isTrue);
+    expect(find.byTooltip('Exit full screen'), findsOneWidget);
+  });
+
   testWidgets('grown-ups button opens the math gate', (tester) async {
     await openSketchbook(tester, const KidsDrawApp());
     await tester.tap(find.byTooltip('Grown-ups'));
