@@ -130,21 +130,27 @@ class _PlayBreakState extends State<PlayBreak> with WidgetsBindingObserver {
             elevation: 6,
             color: Theme.of(context).colorScheme.secondaryContainer,
             borderRadius: BorderRadius.circular(20),
-            child: Semantics(
-              liveRegion: true,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Icon(Icons.spa_outlined),
-                    const Text(' Stretch your hands and rest your eyes. '),
-                    TextButton(
-                      onPressed: () => reset(minutes),
-                      child: const Text('Keep drawing'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Icon(Icons.spa_outlined),
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: const Text('Stretch your hands and rest your eyes.'),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      visualDensity: VisualDensity.standard,
                     ),
-                  ],
-                ),
+                    onPressed: () => reset(minutes),
+                    child: const Text('Keep drawing'),
+                  ),
+                ],
               ),
             ),
           ),
