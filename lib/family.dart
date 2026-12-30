@@ -1,3 +1,4 @@
+import 'play_break.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -361,6 +362,12 @@ class Profiles extends StatelessWidget {
           const Text('Who\'s drawing?', style: studioTitle),
           const Text(
               'Up to five artists share this device. Tap a name to switch, or the pencil to edit.'),
+          ListTile(
+            leading: const Icon(Icons.timer_outlined),
+            title: const Text("Break reminders"),
+            subtitle: Text("Grown-ups · ${family.current.name}"),
+            onTap: () => PlayBreak.configure(context, family.current.name),
+          ),
           for (final (i, a) in family.artists.indexed)
             Card(
                 color:
