@@ -14,6 +14,7 @@ void main() {
     final family = Family();
     await family.select(0, artist: const Artist('Lia'));
     await family.select(1, artist: const Artist('Sam'));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(FamilyApp(family));
     await tester.pumpAndSettle();
     final cue = find.text('Keep drawing');
@@ -35,6 +36,7 @@ void main() {
         .map((m) => int.parse(m[0]!)).reduce((a, b) => a + b);
     await tap('$answer');
     await tap('10 minutes');
+    expect((await SharedPreferences.getInstance()).getInt('artist.1.doodle.break.minutes'), 10);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.pump(const Duration(minutes: 9));
