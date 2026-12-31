@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:doodle_time/coach.dart';
 import 'package:doodle_time/daily.dart';
+import 'package:doodle_time/portfolio.dart';
 import 'package:doodle_time/drawing_controller.dart';
 import 'package:doodle_time/drawing_store.dart';
 import 'package:doodle_time/guides.dart';
@@ -311,6 +313,14 @@ void main() {
 
   testWidgets('reduced motion opens guided steps complete and keeps practice available',
       (tester) async {
+    final previousCoach = CoachHistory.local;
+    final previousScope = Portfolio.scope;
+    addTearDown(() {
+      CoachHistory.local = previousCoach;
+      Portfolio.scope = previousScope;
+    });
+    Portfolio.scope = 'reduced-motion.';
+    CoachHistory.local = CoachHistory(Portfolio.scope);
     final platform = tester.platformDispatcher;
     addTearDown(platform.clearAccessibilityFeaturesTestValue);
     platform.accessibilityFeaturesTestValue =
