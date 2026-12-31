@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:doodle_time/coach.dart';
 import 'package:doodle_time/daily.dart';
+import 'package:doodle_time/portfolio.dart';
 import 'package:doodle_time/drawing_controller.dart';
 import 'package:doodle_time/drawing_store.dart';
 import 'package:doodle_time/guides.dart';
@@ -307,6 +309,50 @@ void main() {
         tester.widget<CustomPaint>(canvas).painter as PracticePainter;
     expect((painter.strokes[2].single.single - mark).distance, lessThan(.01));
     expect(find.byTooltip('Zoom to detail'), findsOneWidget);
+  });
+
+  testWidgets('reduced motion opens guided steps complete and keeps practice available',
+      (tester) async {
+    final previousCoach = CoachHistory.local;
+    final previousScope = Portfolio.scope;
+    addTearDown(() {
+      CoachHistory.local = previousCoach;
+      Portfolio.scope = previousScope;
+    });
+    Portfolio.scope = 'reduced-motion.';
+    CoachHistory.local = CoachHistory(Portfolio.scope);
+    final platform = tester.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pumpWidget(const KidsDrawApp());
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Start · Sphere'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start · Sphere'));
+    await tester.pump();
+    // MaterialPageRoute lays out its first frame offstage.
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.byType(LineStudy), findsOneWidget);
+    expect(find.byTooltip('Replay'), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsNothing);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Try it'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+        find.byKey(const ValueKey('lesson-pad')), const Offset(40, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Undo stroke'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Redo stroke'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check lines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next step'));
+    await tester.pump();
+    expect(find.text('STEP 2 OF 8'), findsOneWidget);
+    expect(find.byTooltip('Replay'), findsOneWidget);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('guided practice lets learners replay, check and retry strokes',
