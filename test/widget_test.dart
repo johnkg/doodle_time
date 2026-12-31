@@ -321,6 +321,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start · Sphere'));
     await tester.pump();
+    // MaterialPageRoute lays out its first frame offstage.
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.byType(LineStudy), findsOneWidget);
     expect(find.byTooltip('Replay'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsNothing);
     await tester.pumpAndSettle();
