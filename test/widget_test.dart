@@ -324,18 +324,22 @@ void main() {
     expect(find.byTooltip('Replay'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsNothing);
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Try it'));
+    await tester.pumpAndSettle();
+    await tester.drag(
+        find.byKey(const ValueKey('lesson-pad')), const Offset(40, 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Undo stroke'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Redo stroke'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Check lines'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Next step'));
     await tester.pump();
     expect(find.text('STEP 2 OF 8'), findsOneWidget);
     expect(find.byTooltip('Replay'), findsOneWidget);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Try it'));
-    await tester.pumpAndSettle();
-    await tester.drag(find.byKey(const ValueKey('lesson-pad')), const Offset(40, 10));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Undo stroke'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Redo stroke'), findsOneWidget);
   });
 
   testWidgets('guided practice lets learners replay, check and retry strokes',
