@@ -255,8 +255,32 @@ class _LineStudyState extends State<LineStudy> with TickerProviderStateMixin {
     super.initState();
     hints = !widget.independent;
     adapt();
-    play();
     restore();
+  }
+
+  bool? reducedMotion;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final previous = reducedMotion;
+    reducedMotion = MediaQuery.disableAnimationsOf(context);
+    if (previous == null) {
+      startStep();
+    } else if (!previous && reducedMotion!) {
+      if (demo.isAnimating) demo.value = 1;
+      if (segment.isAnimating) segment.value = 1;
+    }
+  }
+
+  // Only automatic playback follows the preference. Replay stays available.
+  void startStep() {
+    if (reducedMotion == true) {
+      demo.value = 1;
+      if (narrate) voice.speak(current.text);
+    } else {
+      play();
+    }
   }
 
   void play({bool resume = false}) {
@@ -293,7 +317,7 @@ class _LineStudyState extends State<LineStudy> with TickerProviderStateMixin {
       pointer = null;
       check = null;
       feedback = null;
-      play();
+      startStep();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !rail.hasClients) return;
