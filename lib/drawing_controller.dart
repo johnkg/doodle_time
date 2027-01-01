@@ -36,6 +36,8 @@ const List<String> kStamps = [
 
 const List<double> kBrushSizes = [8, 16, 30];
 
+enum _PencilMode { freehand, mirror, line }
+
 class DrawingController extends ChangeNotifier {
   DrawingController({this.store});
 
@@ -43,8 +45,10 @@ class DrawingController extends ChangeNotifier {
   final DrawingStore? store;
 
   bool graphite = false;
-  bool _mirror = false;
-  bool get mirror => _mirror;
+  _PencilMode _mode = _PencilMode.freehand;
+  bool get mirror => _mode == _PencilMode.mirror;
+  bool get straightLine => _mode == _PencilMode.line;
+  bool _lineInProgress = false;
   double? aspect;
   Tool tool = Tool.brush;
   Color color = kPalette.first;
@@ -120,7 +124,7 @@ class DrawingController extends ChangeNotifier {
       ..addAll(loaded);
     _redo.clear();
     live = null;
-    _mirror = false;
+    _mode = _PencilMode.freehand;
     tool = p == null ? Tool.brush : Tool.fill;
     notifyListeners();
   }
@@ -150,8 +154,12 @@ class DrawingController extends ChangeNotifier {
 
   // ---- settings -----------------------------------------------------------
 
-  void setTool(Tool t, {bool mirror = false}) {
-    _mirror = mirror && t == Tool.brush && page == null;
+  void setTool(Tool t, {bool mirror = false, bool line = false}) {
+    _mode = _PencilMode.freehand;
+    if (t == Tool.brush && page == null) {
+      if (mirror) _mode = _PencilMode.mirror;
+      if (line) _mode = _PencilMode.line;
+    }
     tool = t;
     notifyListeners();
   }
@@ -180,7 +188,7 @@ class DrawingController extends ChangeNotifier {
 
   void setStamp(String s) {
     stamp = s;
-    _mirror = false;
+    _mode = _PencilMode.freehand;
     tool = Tool.stamp;
     notifyListeners();
   }
@@ -192,7 +200,7 @@ class DrawingController extends ChangeNotifier {
     ops.clear();
     _redo.clear();
     live = null;
-    _mirror = false;
+    _mode = _PencilMode.freehand;
     tool = p == null ? Tool.brush : Tool.fill;
     notifyListeners();
     _scheduleSave();
@@ -251,8 +259,9 @@ class DrawingController extends ChangeNotifier {
       case Tool.eraser:
         final erasing = tool == Tool.eraser;
         _lastPx = local;
+        _lineInProgress = straightLine && tool == Tool.brush && page == null;
         live = StrokeOp(
-          mirrored: _mirror && tool == Tool.brush && page == null,
+          mirrored: mirror && tool == Tool.brush && page == null,
           color: color,
           width: erasing
               ? brushSize * 1.6
@@ -285,8 +294,14 @@ class DrawingController extends ChangeNotifier {
     if (s == null) return;
     if ((local - _lastPx).distance < 2) return;
     _lastPx = local;
-    s.points.add(_norm(local, size));
-    s.pressure.add(pressure);
+    // Keep the anchor fixed. A finished line is an ordinary two-point stroke.
+    if (_lineInProgress && s.points.length == 2) {
+      s.points.last = _norm(local, size);
+      s.pressure.last = pressure;
+    } else {
+      s.points.add(_norm(local, size));
+      s.pressure.add(pressure);
+    }
     notifyListeners();
   }
 

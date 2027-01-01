@@ -1246,7 +1246,7 @@ class _DrawScreenState extends State<DrawScreen> {
                 _ToolButton(
                   icon: Icons.edit_outlined,
                   label: 'Pencil',
-                  selected: c.tool == Tool.brush && !c.mirror,
+                  selected: c.tool == Tool.brush && !c.mirror && !c.straightLine,
                   onTap: () => c.setTool(Tool.brush),
                 ),
                 _ToolButton(
@@ -1261,6 +1261,13 @@ class _DrawScreenState extends State<DrawScreen> {
                     label: 'Mirror',
                     selected: c.mirror,
                     onTap: () => c.setTool(Tool.brush, mirror: !c.mirror),
+                  ),
+                if (_guide == null && c.page == null)
+                  _ToolButton(
+                    icon: Icons.horizontal_rule,
+                    label: 'Line',
+                    selected: c.straightLine,
+                    onTap: () => c.setTool(Tool.brush, line: !c.straightLine),
                   ),
                 for (final item in [
                   (Tool.shade, Icons.gradient, 'Shade'),
