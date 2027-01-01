@@ -44,12 +44,14 @@ class StrokeOp extends DrawOp {
     required this.erase,
     required Offset first,
     this.medium = 'ink',
+    this.mirrored = false,
     double pressure = 1,
     this.paperWidth,
   })  : points = [first],
         pressure = [pressure];
 
   final String medium;
+  final bool mirrored;
   final double? paperWidth;
   final List<double> pressure;
 
@@ -67,6 +69,7 @@ class StrokeOp extends DrawOp {
       rainbow: j['r'] as bool,
       erase: j['e'] as bool,
       first: Offset(pts[0], pts[1]),
+      mirrored: j['mirror'] == true,
       medium: j['m'] as String? ?? 'ink',
       paperWidth: (j['ref'] as num?)?.toDouble(),
     );
@@ -86,6 +89,7 @@ class StrokeOp extends DrawOp {
   @override
   Map<String, dynamic> toJson() => {
         't': 's',
+        if (mirrored) 'mirror': true,
         if (medium != 'ink') 'm': medium,
         if (paperWidth != null) 'ref': paperWidth,
         if (pressure.any((f) => f != 1)) 'force': pressure.map(_r).toList(),

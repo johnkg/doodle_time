@@ -43,6 +43,8 @@ class DrawingController extends ChangeNotifier {
   final DrawingStore? store;
 
   bool graphite = false;
+  bool _mirror = false;
+  bool get mirror => _mirror;
   double? aspect;
   Tool tool = Tool.brush;
   Color color = kPalette.first;
@@ -118,6 +120,7 @@ class DrawingController extends ChangeNotifier {
       ..addAll(loaded);
     _redo.clear();
     live = null;
+    _mirror = false;
     tool = p == null ? Tool.brush : Tool.fill;
     notifyListeners();
   }
@@ -147,7 +150,8 @@ class DrawingController extends ChangeNotifier {
 
   // ---- settings -----------------------------------------------------------
 
-  void setTool(Tool t) {
+  void setTool(Tool t, {bool mirror = false}) {
+    _mirror = mirror && t == Tool.brush && page == null;
     tool = t;
     notifyListeners();
   }
@@ -176,6 +180,7 @@ class DrawingController extends ChangeNotifier {
 
   void setStamp(String s) {
     stamp = s;
+    _mirror = false;
     tool = Tool.stamp;
     notifyListeners();
   }
@@ -187,6 +192,7 @@ class DrawingController extends ChangeNotifier {
     ops.clear();
     _redo.clear();
     live = null;
+    _mirror = false;
     tool = p == null ? Tool.brush : Tool.fill;
     notifyListeners();
     _scheduleSave();
@@ -246,6 +252,7 @@ class DrawingController extends ChangeNotifier {
         final erasing = tool == Tool.eraser;
         _lastPx = local;
         live = StrokeOp(
+          mirrored: _mirror && tool == Tool.brush && page == null,
           color: color,
           width: erasing
               ? brushSize * 1.6

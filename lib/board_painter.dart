@@ -107,6 +107,14 @@ class BoardPainter extends CustomPainter {
         previous.dispose();
       } else if (op is StrokeOp) {
         _drawStroke(layer, size, op);
+        // Reflect the same operation for live ink, history, replay and export.
+        if (op.mirrored) {
+          layer.save();
+          layer.translate(size.width, 0);
+          layer.scale(-1, 1);
+          _drawStroke(layer, size, op);
+          layer.restore();
+        }
       } else if (op is StampOp) {
         _drawStamp(layer, size, op);
       }
