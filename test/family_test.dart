@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+import 'package:doodle_time/board_painter.dart';
+import 'package:doodle_time/models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -115,6 +118,73 @@ void main() {
     await t.tap(f);
     await t.pumpAndSettle();
   }
+
+  testWidgets('Mirror keeps both halves in one artist stroke across reloads',
+      (t) async {
+    final f = Family();
+    await f.load();
+    await f.select(0, artist: const Artist('Ari'));
+    await f.select(1, artist: const Artist('Bo'));
+    await t.pumpWidget(FamilyApp(f));
+    await t.pumpAndSettle();
+    await tap(t, 'Sketchbook');
+    BoardPainter board() => t.widget<CustomPaint>(find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is BoardPainter)).painter as BoardPainter;
+    expect(board().c.mirror, isFalse);
+    await tap(t, 'Mirror');
+    expect(t.getSemantics(find.text('Mirror')), containsSemantics(isSelected: true));
+    await tap(t, 'Mirror');
+    expect(board().c.mirror, isFalse);
+    await tap(t, 'Mirror');
+    await t.tap(find.byTooltip('Full screen'));
+    await t.pumpAndSettle();
+    final rect = t.getRect(find.byKey(const ValueKey('canvas')));
+    await t.dragFrom(rect.centerLeft + Offset(rect.width / 4, 0),
+        const Offset(0, 50));
+    await t.pumpAndSettle();
+    expect((board().c.ops.single as StrokeOp).mirrored, isTrue);
+    await t.tap(find.byTooltip('Undo'));
+    await t.pumpAndSettle();
+    expect(board().c.ops, isEmpty);
+    await t.tap(find.byTooltip('Redo'));
+    await t.pumpAndSettle();
+    expect(board().c.ops, hasLength(1));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpWidget(const SizedBox());
+    final restored = Family();
+    await restored.load();
+    await t.pumpWidget(FamilyApp(restored));
+    await t.pumpAndSettle();
+    await tap(t, 'Sketchbook');
+    expect(board().c.mirror, isFalse);
+    expect((board().c.ops.single as StrokeOp).mirrored, isTrue);
+    final painter = board();
+    await t.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      painter.paint(Canvas(recorder), const Size.square(200));
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(200, 200);
+      final pixels = (await image.toByteData())!;
+      bool ink(int x) {
+        for (int y = 0; y < 200; y++) {
+          if (pixels.getUint32((y * 200 + x) * 4) != 0xffffffff) return true;
+        }
+        return false;
+      }
+      expect(ink(50), isTrue);
+      expect(ink(149), isTrue);
+      expect(ink(100), isFalse);
+      image.dispose();
+      picture.dispose();
+    });
+    await t.tap(find.byTooltip('Learning path'));
+    await t.pumpAndSettle();
+    await tap(t, 'Bo');
+    await tap(t, 'Ari');
+    await tap(t, 'Sketchbook');
+    expect(board().c.ops, isEmpty);
+    expect(board().c.mirror, isFalse);
+  });
 
   testWidgets('Sphere idea is optional and stays in the current artist session',
       (t) async {
