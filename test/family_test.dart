@@ -276,10 +276,16 @@ void main() {
     await tap(t, 'Sketchbook');
     BoardPainter board() => t.widget<CustomPaint>(find.byWidgetPredicate(
         (w) => w is CustomPaint && w.painter is BoardPainter)).painter as BoardPainter;
+    final idea = find.textContaining('Want butterfly wings?');
+    expect(idea, findsNothing);
     expect(board().c.mirror, isFalse);
     await tap(t, 'Mirror');
+    expect(idea, findsOneWidget);
+    expect(t.getSemantics(idea), containsSemantics(isLiveRegion: true));
+    expect(board().c.ops, isEmpty);
     expect(t.getSemantics(find.text('Mirror')), containsSemantics(isSelected: true));
     await tap(t, 'Mirror');
+    expect(idea, findsNothing);
     expect(board().c.mirror, isFalse);
     await tap(t, 'Mirror');
     await t.tap(find.byTooltip('Full screen'));
@@ -304,6 +310,14 @@ void main() {
     await tap(t, 'Sketchbook');
     expect(board().c.mirror, isFalse);
     expect((board().c.ops.single as StrokeOp).mirrored, isTrue);
+    await tap(t, 'Mirror');
+    expect(idea, findsNothing);
+    await t.tap(find.byTooltip('Undo'));
+    await t.pumpAndSettle();
+    expect(idea, findsNothing);
+    expect(board().c.canRedo, isTrue);
+    await t.tap(find.byTooltip('Redo'));
+    await t.pumpAndSettle();
     final painter = board();
     await t.runAsync(() async {
       final recorder = ui.PictureRecorder();

@@ -665,6 +665,21 @@ class _DrawScreenState extends State<DrawScreen> {
       );
 
   Widget _dailyBanner({bool side = false}) {
+    if (c.mirror && !c.canUndo && !c.canRedo) {
+      return Container(
+        margin: EdgeInsets.fromLTRB(12, 6, side ? 0 : 12, side ? 6 : 0),
+        padding: EdgeInsets.all(side ? 20 : 12),
+        decoration: _guideBox,
+        alignment: Alignment.centerLeft,
+        child: Semantics(
+          liveRegion: true,
+          child: const Text(
+            'Want butterfly wings? Draw a loop on the left. Mirror makes the other wing.',
+            style: TextStyle(fontSize: 16, height: 1.3, color: studioInk),
+          ),
+        ),
+      );
+    }
     final today = _today;
     final g = dailyGuide(today);
     final doneToday = _done.contains(dayKey(today));
