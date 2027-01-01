@@ -139,6 +139,8 @@ void main() {
     expect(t.getSemantics(idea), containsSemantics(isLiveRegion: true));
     expect(find.text('Continue · Pear'), findsOneWidget);
     expect(await PrefsProgressStore(f.prefix).loadDone(), contains('Sphere'));
+    await t.drag(idea, const Offset(0, 900));
+    await t.pumpAndSettle();
     await tap(t, 'Bo');
     await tap(t, 'Ari');
     expect(idea, findsNothing);
