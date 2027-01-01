@@ -143,6 +143,14 @@ void main() {
     expect(board().c.straightLine, isTrue);
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();
+    final egg = find.textContaining('Want to draw an egg?');
+    expect(egg, findsNothing);
+    await tap(t, 'Oval');
+    expect(egg, findsOneWidget);
+    expect(t.getSemantics(egg), containsSemantics(isLiveRegion: true));
+    expect(board().c.ops, isEmpty);
+    await tap(t, 'Pencil');
+    expect(egg, findsNothing);
     await tap(t, 'Oval');
     expect(board().c.straightLine, isFalse);
     expect(t.getSemantics(find.text('Oval')), containsSemantics(isSelected: true));
@@ -176,6 +184,9 @@ void main() {
     await t.pumpAndSettle();
     await tap(t, 'Sketchbook');
     final painter = board();
+    await tap(t, 'Oval');
+    expect(egg, findsNothing);
+    await tap(t, 'Pencil');
     final oval = painter.c.ops.single as StrokeOp;
     expect(oval.points.first, oval.points.last);
     expect(painter.c.oval, isFalse);
