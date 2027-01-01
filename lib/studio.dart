@@ -33,6 +33,7 @@ class Studio extends StatefulWidget {
 
 class _StudioState extends State<Studio> {
   Set<String> done = {};
+  bool showPlanetIdea = false;
   final music = StudioMusic();
   var latestDraft = LessonDraft.latest();
 
@@ -350,11 +351,14 @@ class _StudioState extends State<Studio> {
     final before = rewards;
     final today = widget.now?.call() ?? DateTime.now();
 
-    setState(() => done = {
-          ...done,
-          g.name,
-          if (dailyGuide(today).name == g.name) dayKey(today)
-        });
+    setState(() {
+      showPlanetIdea = g.name == 'Sphere';
+      done = {
+        ...done,
+        g.name,
+        if (dailyGuide(today).name == g.name) dayKey(today)
+      };
+    });
     try {
       await widget.store?.saveDone(done);
       if (mounted && rewards.xp > before.xp) {
@@ -410,7 +414,17 @@ class _StudioState extends State<Studio> {
               ][selected],
               style: studioTitle.copyWith(fontSize: narrow ? 30 : 42)),
           const SizedBox(height: 8),
-          Text(
+          if (showPlanetIdea && lessons.any((g) => g.name == 'Sphere'))
+            Semantics(
+              liveRegion: true,
+              child: const Text(
+                'Want to make a planet? Draw a ring around your ball. Hide the part that goes behind it.',
+                style: TextStyle(
+                    fontSize: 16, height: 1.4, color: Color(0xff516371)),
+              ),
+            )
+          else
+            Text(
               const [
                 'From simple shapes to a fox portrait. Grab a pencil, paper and an eraser.',
                 'Draw the sun, trees and flowers using circles, curves and simple lines.',

@@ -116,6 +116,44 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('Sphere idea is optional and stays in the current artist session',
+      (t) async {
+    final platform = t.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    final f = Family();
+    await f.load();
+    await f.select(0, artist: const Artist('Ari'));
+    await f.select(1, artist: const Artist('Bo'));
+    await phone(t, FamilyApp(f));
+    final idea = find.textContaining('Want to make a planet?');
+    expect(idea, findsNothing);
+    await tap(t, 'Start · Sphere');
+    await tap(t, 'On paper');
+    for (int step = 1; step < 8; step++) {
+      await tap(t, 'Next step');
+    }
+    await tap(t, 'Finish study');
+    expect(idea, findsOneWidget);
+    expect(t.getSemantics(idea), containsSemantics(isLiveRegion: true));
+    expect(find.text('Continue · Pear'), findsOneWidget);
+    expect(await PrefsProgressStore(f.prefix).loadDone(), contains('Sphere'));
+    await tap(t, 'Bo');
+    await tap(t, 'Ari');
+    expect(idea, findsNothing);
+    expect(await PrefsProgressStore(f.prefix).loadDone(), isEmpty);
+    await tap(t, 'Ari');
+    await tap(t, 'Bo');
+    final restored = Family();
+    await restored.load();
+    await t.pumpWidget(FamilyApp(restored));
+    await t.pumpAndSettle();
+    expect(restored.current.name, 'Bo');
+    expect(idea, findsNothing);
+    expect(find.text('Continue · Pear'), findsOneWidget);
+  });
+
   testWidgets('onboarding builds a personal home and can switch artists',
       (t) async {
     final f = Family();
