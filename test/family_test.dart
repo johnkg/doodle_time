@@ -156,6 +156,51 @@ void main() {
     expect(find.text('Continue · Pear'), findsOneWidget);
   });
 
+  testWidgets('Pear offers a curve idea without changing the next lesson or other artists',
+      (t) async {
+    final platform = t.platformDispatcher;
+    addTearDown(platform.clearAccessibilityFeaturesTestValue);
+    platform.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    final f = Family();
+    await f.load();
+    await f.select(0, artist: const Artist('Ari'));
+    await PrefsProgressStore(f.prefix).saveDone({'Fish'});
+    await f.select(1, artist: const Artist('Bo'));
+    await PrefsProgressStore(f.prefix).saveDone({'Sphere'});
+    await phone(t, FamilyApp(f));
+    final idea = find.textContaining('tiny pear friend');
+    expect(idea, findsNothing);
+    await tap(t, 'Continue · Pear');
+    await tap(t, 'On paper');
+    for (int step = 1; step < pencilCourse[1].steps.length; step++) {
+      await tap(t, 'Next step');
+    }
+    await tap(t, 'Finish study');
+    expect(idea, findsOneWidget);
+    expect(t.getSemantics(idea), containsSemantics(isLiveRegion: true));
+    expect(find.textContaining('Want to make a planet?'), findsNothing);
+    expect(find.text('Continue · Eye'), findsOneWidget);
+    await t.drag(idea, const Offset(0, 900));
+    await t.pumpAndSettle();
+    await tap(t, 'Bo');
+    await tap(t, 'Ari');
+    expect(idea, findsNothing);
+    expect(await PrefsProgressStore(f.prefix).loadDone(), {'Fish'});
+    await tap(t, 'Ari');
+    await tap(t, 'Bo');
+    final restored = Family();
+    await restored.load();
+    await t.pumpWidget(FamilyApp(restored));
+    await t.pumpAndSettle();
+    expect(restored.current.name, 'Bo');
+    expect(await PrefsProgressStore(restored.prefix).loadDone(),
+        containsAll(['Sphere', 'Pear']));
+    expect(idea, findsNothing);
+    await tap(t, 'Continue · Eye');
+    expect(find.text('On paper'), findsOneWidget);
+  });
+
   testWidgets('onboarding builds a personal home and can switch artists',
       (t) async {
     final f = Family();

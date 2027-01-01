@@ -33,7 +33,13 @@ class Studio extends StatefulWidget {
 
 class _StudioState extends State<Studio> {
   Set<String> done = {};
-  bool showPlanetIdea = false;
+  String? lastFinished;
+  static const ideas = {
+    'Sphere':
+        'Want to make a planet? Draw a ring around your ball. Hide the part that goes behind it.',
+    'Pear':
+        'Want to draw a tiny pear friend? Curve out for a round belly, then back in for a skinny top.',
+  };
   final music = StudioMusic();
   var latestDraft = LessonDraft.latest();
 
@@ -352,7 +358,7 @@ class _StudioState extends State<Studio> {
     final today = widget.now?.call() ?? DateTime.now();
 
     setState(() {
-      showPlanetIdea = g.name == 'Sphere';
+      lastFinished = g.name;
       done = {
         ...done,
         g.name,
@@ -393,6 +399,9 @@ class _StudioState extends State<Studio> {
     final focus = next < 0 ? 0 : next;
     final narrow = MediaQuery.sizeOf(context).width < 680;
     final cover = track.name == 'Scenery' ? focus : lessons.length - 1;
+    final idea = lessons.any((g) => g.name == lastFinished)
+        ? ideas[lastFinished]
+        : null;
     final hero = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -414,12 +423,12 @@ class _StudioState extends State<Studio> {
               ][selected],
               style: studioTitle.copyWith(fontSize: narrow ? 30 : 42)),
           const SizedBox(height: 8),
-          if (showPlanetIdea && lessons.any((g) => g.name == 'Sphere'))
+          if (idea != null)
             Semantics(
               liveRegion: true,
-              child: const Text(
-                'Want to make a planet? Draw a ring around your ball. Hide the part that goes behind it.',
-                style: TextStyle(
+              child: Text(
+                idea,
+                style: const TextStyle(
                     fontSize: 16, height: 1.4, color: Color(0xff516371)),
               ),
             )
