@@ -36,7 +36,7 @@ const List<String> kStamps = [
 
 const List<double> kBrushSizes = [8, 16, 30];
 
-enum _PencilMode { freehand, mirror, line }
+enum _PencilMode { freehand, mirror, line, oval }
 
 class DrawingController extends ChangeNotifier {
   DrawingController({this.store});
@@ -48,7 +48,9 @@ class DrawingController extends ChangeNotifier {
   _PencilMode _mode = _PencilMode.freehand;
   bool get mirror => _mode == _PencilMode.mirror;
   bool get straightLine => _mode == _PencilMode.line;
+  bool get oval => _mode == _PencilMode.oval;
   bool _lineInProgress = false;
+  Offset? _ovalAnchor;
   double? aspect;
   Tool tool = Tool.brush;
   Color color = kPalette.first;
@@ -154,11 +156,13 @@ class DrawingController extends ChangeNotifier {
 
   // ---- settings -----------------------------------------------------------
 
-  void setTool(Tool t, {bool mirror = false, bool line = false}) {
+  void setTool(Tool t,
+      {bool mirror = false, bool line = false, bool oval = false}) {
     _mode = _PencilMode.freehand;
     if (t == Tool.brush && page == null) {
       if (mirror) _mode = _PencilMode.mirror;
       if (line) _mode = _PencilMode.line;
+      if (oval) _mode = _PencilMode.oval;
     }
     tool = t;
     notifyListeners();
@@ -259,6 +263,7 @@ class DrawingController extends ChangeNotifier {
       case Tool.eraser:
         final erasing = tool == Tool.eraser;
         _lastPx = local;
+        _ovalAnchor = oval && tool == Tool.brush && page == null ? n : null;
         _lineInProgress = straightLine && tool == Tool.brush && page == null;
         live = StrokeOp(
           mirrored: mirror && tool == Tool.brush && page == null,
@@ -294,8 +299,23 @@ class DrawingController extends ChangeNotifier {
     if (s == null) return;
     if ((local - _lastPx).distance < 2) return;
     _lastPx = local;
-    // Keep the anchor fixed. A finished line is an ordinary two-point stroke.
-    if (_lineInProgress && s.points.length == 2) {
+    final anchor = _ovalAnchor;
+    if (anchor != null) {
+      // Replace the preview, keeping one closed stroke regardless of drag length.
+      final bounds = Rect.fromPoints(anchor, _norm(local, size));
+      s.points.clear();
+      s.pressure.clear();
+      const steps = 64;
+      for (int i = 0; i < steps; i++) {
+        final angle = 2 * math.pi * i / steps;
+        s.points.add(bounds.center + Offset(
+            math.cos(angle) * bounds.width / 2,
+            math.sin(angle) * bounds.height / 2));
+        s.pressure.add(pressure);
+      }
+      s.points.add(s.points.first);
+      s.pressure.add(pressure);
+    } else if (_lineInProgress && s.points.length == 2) {
       s.points.last = _norm(local, size);
       s.pressure.last = pressure;
     } else {
