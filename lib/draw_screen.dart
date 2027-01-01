@@ -1271,11 +1271,14 @@ class _DrawScreenState extends State<DrawScreen> {
                     onTap: () => c.setTool(Tool.brush, line: !c.straightLine),
                   ),
                 if (_guide == null && c.page == null)
-                  _ToolButton(
-                    icon: Icons.circle_outlined,
-                    label: 'Oval',
-                    selected: c.oval,
-                    onTap: () => c.setTool(Tool.brush, oval: !c.oval),
+                  Tooltip(
+                    message: 'Drag from one corner to the other to draw an oval.',
+                    child: _ToolButton(
+                      icon: Icons.circle_outlined,
+                      label: 'Oval',
+                      selected: c.oval,
+                      onTap: () => c.setTool(Tool.brush, oval: !c.oval),
+                    ),
                   ),
                 for (final item in [
                   (Tool.shade, Icons.gradient, 'Shade'),

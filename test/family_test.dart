@@ -135,6 +135,14 @@ void main() {
     }
 
     await tap(t, 'Line');
+    const hint = 'Drag from one corner to the other to draw an oval.';
+    await t.longPress(find.text('Oval'));
+    await t.pumpAndSettle();
+    expect(find.text(hint), findsOneWidget);
+    expect(board().c.ops, isEmpty);
+    expect(board().c.straightLine, isTrue);
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
     await tap(t, 'Oval');
     expect(board().c.straightLine, isFalse);
     expect(t.getSemantics(find.text('Oval')), containsSemantics(isSelected: true));
