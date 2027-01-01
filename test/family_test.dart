@@ -119,6 +119,67 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('Line anchors the drag and saves one stroke for this artist',
+      (t) async {
+    final f = Family();
+    await f.load();
+    await f.select(0, artist: const Artist('Ari'));
+    await f.select(1, artist: const Artist('Bo'));
+    await t.pumpWidget(FamilyApp(f));
+    await t.pumpAndSettle();
+    await tap(t, 'Sketchbook');
+    BoardPainter board() {
+      final paint = find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is BoardPainter);
+      return t.widget<CustomPaint>(paint).painter as BoardPainter;
+    }
+
+    await tap(t, 'Mirror');
+    await tap(t, 'Line');
+    expect(board().c.mirror, isFalse);
+    expect(t.getSemantics(find.text('Line')), containsSemantics(isSelected: true));
+    await t.tap(find.byTooltip('Full screen'));
+    await t.pumpAndSettle();
+    final rect = t.getRect(find.byKey(const ValueKey('canvas')));
+    final gesture = await t.startGesture(rect.center);
+    await gesture.moveBy(const Offset(0, 50));
+    await gesture.moveBy(const Offset(80, -50));
+    await t.pump();
+    final live = board().c.live!;
+    expect(live.points, hasLength(2));
+    expect(live.pressure, hasLength(2));
+    expect(live.points.first.dy, closeTo(live.points.last.dy, .001));
+    expect(live.points.last.dx, greaterThan(live.points.first.dx));
+    await gesture.up();
+    await t.pumpAndSettle();
+    final saved = board().c.encode();
+    await t.tap(find.byTooltip('Undo'));
+    await t.pumpAndSettle();
+    expect(board().c.ops, isEmpty);
+    await t.tap(find.byTooltip('Redo'));
+    await t.pumpAndSettle();
+    expect(board().c.encode(), saved);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpWidget(const SizedBox());
+    final restored = Family();
+    await restored.load();
+    await t.pumpWidget(FamilyApp(restored));
+    await t.pumpAndSettle();
+    await tap(t, 'Sketchbook');
+    final line = board().c.ops.single as StrokeOp;
+    expect(line.points, hasLength(2));
+    expect(line.points.first.dy, line.points.last.dy);
+    expect(line.mirrored, isFalse);
+    expect(board().c.straightLine, isFalse);
+    await t.tap(find.byTooltip('Learning path'));
+    await t.pumpAndSettle();
+    await tap(t, 'Bo');
+    await tap(t, 'Ari');
+    await tap(t, 'Sketchbook');
+    expect(board().c.ops, isEmpty);
+    expect(board().c.straightLine, isFalse);
+  });
+
   testWidgets('Mirror keeps both halves in one artist stroke across reloads',
       (t) async {
     final f = Family();
